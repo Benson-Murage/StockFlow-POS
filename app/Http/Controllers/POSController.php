@@ -3,32 +3,28 @@
 namespace App\Http\Controllers;
 
 use App\Models\CashLog;
+use App\Models\Charge;
 use App\Models\Collection;
+use App\Models\Contact;
 use App\Models\MpesaPayment;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
+use App\Models\Product;
+use App\Models\ProductStock;
+use App\Models\ReloadAndBillMeta;
 use App\Models\Sale;
 use App\Models\SaleItem;
-use App\Models\Transaction;
-use App\Models\Contact;
-use App\Models\ProductStock;
-use App\Models\Product;
-use App\Models\Store;
-use App\Models\ReloadAndBillMeta;
-use App\Services\ReceiptDataService;
 use App\Models\Setting;
-use App\Notifications\SaleCreated;
-use Illuminate\Support\Facades\Notification;
+use App\Models\Store;
+use App\Models\Transaction;
+use App\Services\MpesaService;
+use App\Services\ReceiptDataService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
-
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Mail;
-use App\Models\Charge;
-use App\Services\MpesaService;
+use Inertia\Inertia;
 
 class POSController extends Controller
 {
@@ -41,13 +37,13 @@ class POSController extends Controller
         $consumerSecret = config('mpesa.consumer_secret');
         $shortcode = config('mpesa.shortcode');
         $passkey = config('mpesa.passkey');
-        
-        return !empty($consumerKey) && !empty($consumerSecret) && 
-               !empty($shortcode) && !empty($passkey) &&
-               !in_array($consumerKey, ['dummy_key', 'your_consumer_key_here']) &&
-               !in_array($consumerSecret, ['dummy_secret', 'your_consumer_secret_here']) &&
-               !in_array($shortcode, ['dummy_shortcode', 'your_shortcode_here']) &&
-               !in_array($passkey, ['dummy_passkey', 'your_passkey_here']);
+
+        return ! empty($consumerKey) && ! empty($consumerSecret) &&
+               ! empty($shortcode) && ! empty($passkey) &&
+               ! in_array($consumerKey, ['dummy_key', 'your_consumer_key_here']) &&
+               ! in_array($consumerSecret, ['dummy_secret', 'your_consumer_secret_here']) &&
+               ! in_array($shortcode, ['dummy_shortcode', 'your_shortcode_here']) &&
+               ! in_array($passkey, ['dummy_passkey', 'your_passkey_here']);
     }
 
     public function getProducts($filters = [])
@@ -61,8 +57,8 @@ class POSController extends Controller
             'products.name',
             'products.is_stock_managed',
             DB::raw("COALESCE(pb.batch_number, 'N/A') AS batch_number"),
-            DB::raw("COALESCE(product_stocks.quantity, 0) AS quantity"),
-            DB::raw("COALESCE(product_stocks.quantity, 0) AS stock_quantity"),
+            DB::raw('COALESCE(product_stocks.quantity, 0) AS quantity'),
+            DB::raw('COALESCE(product_stocks.quantity, 0) AS stock_quantity'),
             'pb.cost',
             'pb.price',
             'pb.id AS batch_id',
@@ -81,12 +77,12 @@ class POSController extends Controller
         // Apply collection filter if set (supports categories, tags, brands via pivot)
         if (isset($filters['collection_id'])) {
             $query->join('collection_product', 'products.id', '=', 'collection_product.product_id')
-                  ->where('collection_product.collection_id', $filters['collection_id']);
-        } 
+                ->where('collection_product.collection_id', $filters['collection_id']);
+        }
         // Apply category filter if set (legacy/direct column)
-        else if (isset($filters['category_id'])) {
+        elseif (isset($filters['category_id'])) {
             $query->where('products.category_id', $filters['category_id']);
-        } else if (!isset($filters['all_products'])) {
+        } elseif (! isset($filters['all_products'])) {
             $query->where('pb.is_featured', 1);
         }
 
@@ -108,7 +104,7 @@ class POSController extends Controller
             'pb.discount_percentage'
         );
 
-        if (!isset($allProducts)) {
+        if (! isset($allProducts)) {
             $productsQuery->limit(20);
         }
 
@@ -116,9 +112,10 @@ class POSController extends Controller
 
         // Convert image_url to proper storage URLs
         $products = $products->map(function ($item) {
-            if (!empty($item->image_url)) {
+            if (! empty($item->image_url)) {
                 $item->image_url = Storage::url($item->image_url);
             }
+
             return $item;
         });
 
@@ -139,7 +136,7 @@ class POSController extends Controller
             $filters['category_id'] = $categoryId;
         }
 
-        //Return all products
+        // Return all products
         if ($allProducts == 'true') {
             $filters['all_products'] = true;
         }
@@ -154,14 +151,14 @@ class POSController extends Controller
         $contacts = Contact::select('id', 'name', 'balance')->customers()->get();
         $currentStore = Store::find(session('store_id', Auth::user()->store_id));
 
-        if (!$currentStore) {
+        if (! $currentStore) {
             return redirect()->route('store'); // Adjust the route name as necessary
         }
         $categories = Collection::where('collection_type', 'category')->get();
         $allCollections = Collection::all();
         $products = $this->getProducts();
         $miscSettings = Setting::where('meta_key', 'misc_settings')->first();
-        $miscSettings = json_decode($miscSettings->meta_value, true);
+        $miscSettings = $miscSettings ? json_decode($miscSettings->meta_value, true) : [];
         $cart_first_focus = $miscSettings['cart_first_focus'] ?? 'quantity';
         $mpesaEnabled = ($miscSettings['mpesa_enabled'] ?? 'off') === 'on';
         $mpesaConfigured = $this->isMpesaConfigured();
@@ -170,7 +167,7 @@ class POSController extends Controller
         $defaultCharges = Charge::where('is_active', true)
             ->where('is_default', true)
             ->get()
-            ->map(function($charge) {
+            ->map(function ($charge) {
                 return [
                     'id' => $charge->id,
                     'name' => $charge->name,
@@ -219,7 +216,7 @@ class POSController extends Controller
         $defaultCharges = SaleItem::where('sale_id', $sale_id)
             ->where('item_type', 'charge')
             ->get()
-            ->map(function($item) {
+            ->map(function ($item) {
                 return [
                     'id' => $item->charge_id ?? $item->id ?? rand(100000, 999999),
                     'name' => $item->description ?? 'Charge',
@@ -264,7 +261,7 @@ class POSController extends Controller
         $mpesaEnabled = ($miscSettings['mpesa_enabled'] ?? 'off') === 'on';
         $mpesaConfigured = $this->isMpesaConfigured();
 
-        if (!$currentStore) {
+        if (! $currentStore) {
             return redirect()->route('store'); // Adjust the route name as necessary
         }
 
@@ -285,9 +282,9 @@ class POSController extends Controller
             ->join('sale_items AS si', function ($join) use ($sale_id) {
                 $join->on('products.id', '=', 'si.product_id')
                     ->where('si.sale_id', '=', $sale_id) // Ensure product is associated with the given sale_id
-                    ->where(function($q) {
+                    ->where(function ($q) {
                         $q->where('si.item_type', '!=', 'charge')
-                          ->orWhereNull('si.item_type');
+                            ->orWhereNull('si.item_type');
                     });
             })
             ->leftJoin('product_batches AS pb', 'products.id', '=', 'pb.product_id') // Join with product_batches using product_id
@@ -311,9 +308,10 @@ class POSController extends Controller
 
         // Convert image_url to proper storage URLs
         $products = $products->map(function ($item) {
-            if (!empty($item->image_url)) {
+            if (! empty($item->image_url)) {
                 $item->image_url = Storage::url($item->image_url);
             }
+
             return $item;
         });
 
@@ -321,7 +319,7 @@ class POSController extends Controller
         $defaultCharges = SaleItem::where('sale_id', $sale_id)
             ->where('item_type', 'charge')
             ->get()
-            ->map(function($item) {
+            ->map(function ($item) {
                 return [
                     'id' => $item->charge_id ?? $item->id ?? rand(100000, 999999),
                     'name' => $item->description ?? 'Charge',
@@ -377,7 +375,7 @@ class POSController extends Controller
         ];
 
         // Add invoice_number if provided (for offline sync)
-        if ($request->has('invoice_number') && !empty($request->input('invoice_number'))) {
+        if ($request->has('invoice_number') && ! empty($request->input('invoice_number'))) {
             $saleData['invoice_number'] = $request->input('invoice_number');
         }
 
@@ -430,8 +428,16 @@ class POSController extends Controller
         $cartItems = $request->input('cartItems');
         $charges = $request->input('charges', []);
         $paymentMethod = $request->input('payment_method', 'none');
-        $payments = $request->payments;
+        $payments = $request->input('payments', []);
         $mpesaPending = false;
+
+        if (empty($cartItems) || ! is_array($cartItems)) {
+            return response()->json(['error' => 'Cart items are required'], 422);
+        }
+
+        if ($total === null || $total < 0) {
+            return response()->json(['error' => 'Invalid total amount'], 422);
+        }
 
         DB::beginTransaction();
         try {
@@ -442,16 +448,21 @@ class POSController extends Controller
                     'sales_id' => $sale->id,
                     'store_id' => $sale->store_id,
                     'contact_id' => $sale->contact_id,
-                    'transaction_date' => $sale->sale_date, // Current date and time
+                    'transaction_date' => $sale->sale_date,
                     'amount' => $total,
-                    'payment_method' => $paymentMethod,
-                    'transaction_type' => 'sale'
+                    'payment_method' => 'Cash',
+                    'transaction_type' => 'sale',
                 ]);
+
+                $sale->amount_received = $total;
                 $sale->status = 'completed';
                 $sale->payment_status = 'completed';
                 $sale->save();
             } else {
                 foreach ($payments as $payment) {
+                    if (! isset($payment['amount']) || ! isset($payment['payment_method'])) {
+                        continue;
+                    }
 
                     $transactionData = [
                         'sales_id' => $sale->id,
@@ -463,7 +474,6 @@ class POSController extends Controller
                     ];
 
                     if ($payment['payment_method'] === 'MPesa') {
-                        // Create MPesa payment intent and initiate STK push
                         $phone = $payment['phone'] ?? null;
                         if (empty($phone)) {
                             throw new \InvalidArgumentException('MPesa phone number is required.');
@@ -479,7 +489,7 @@ class POSController extends Controller
                         $mpesaResponse = app(MpesaService::class)->initiateStkPush(
                             (float) $payment['amount'],
                             $phone,
-                            'SALE-' . $sale->id,
+                            'SALE-'.$sale->id,
                             'StockFlowPOS Sale'
                         );
 
@@ -490,21 +500,17 @@ class POSController extends Controller
 
                         $mpesaPending = true;
                     } elseif ($payment['payment_method'] != 'Credit') {
-                        // Determine transaction type based on the payment method
                         if ($payment['payment_method'] == 'Account') {
-                            // Set transaction type to 'account' for account payments
                             $transactionData['transaction_type'] = 'account';
                             Contact::where('id', $sale->contact_id)->decrement('balance', $payment['amount']);
                         } else {
                             $transactionData['transaction_type'] = 'sale';
                         }
 
-                        // Update the total amount received
                         $amountReceived += $payment['amount'];
 
-                        // Create the transaction
                         Transaction::create($transactionData);
-                    } else if ($payment['payment_method'] == 'Credit') {
+                    } elseif ($payment['payment_method'] == 'Credit') {
                         $transactionData['transaction_type'] = 'sale';
                         Transaction::create($transactionData);
                         Contact::where('id', $sale->contact_id)->decrement('balance', $payment['amount']);
@@ -523,7 +529,6 @@ class POSController extends Controller
                 $sale->save();
             }
 
-            // Calculate product line total for base_amount of charges
             $productLineTotal = 0;
             $returnedQuantity = 0;
 
@@ -552,38 +557,38 @@ class POSController extends Controller
                         ->where('batch_id', $item['batch_id'])
                         ->first();
 
-                    // Check if stock exists
                     if ($productStock) {
-                         // Total deduction = sold qty + free qty
                         $deduction = $item['quantity'] + ($item['free_quantity'] ?? 0);
-                        $productStock->quantity -= $deduction;
 
-                        // Ensure that stock doesn't go negative
-                        if ($productStock->quantity < 0) {
-                            $productStock->quantity = 0;
+                        if ($sale->sale_type === 'return') {
+                            $productStock->quantity += $deduction;
+                        } else {
+                            $productStock->quantity -= $deduction;
+                            if ($productStock->quantity < 0) {
+                                $productStock->quantity = 0;
+                            }
                         }
 
                         $productStock->save();
                     } else {
                         DB::rollBack();
+
                         return response()->json(['error' => 'Stock for product not found in the specified store or batch'], 500);
                     }
                 }
 
                 if ($item['product_type'] == 'reload') {
                     $validator = Validator::make($item, [
-                        'account_number' => 'required', // Account number must be required when product type is reload
+                        'account_number' => 'required',
                     ]);
 
                     if ($validator->fails()) {
-                        // If validation fails, return an error response
                         return response()->json([
                             'error' => 'Account number is required for reload product type.',
                             'messages' => $validator->errors(),
                         ], 400);
                     }
 
-                    // Create a ReloadAndBillMeta record with description 'reload'
                     ReloadAndBillMeta::create([
                         'sale_item_id' => $sale_item->id,
                         'transaction_type' => 'reload',
@@ -595,55 +600,41 @@ class POSController extends Controller
                 }
             }
 
-            // Calculate base amount for charges (product subtotal - discount)
             $chargeBaseAmount = $productLineTotal - $sale->discount;
 
-            // Calculate total charge amount
             $totalChargeAmount = 0;
-
-            // Check if this is a return transaction for Smart Charge Reversal (Option A)
             $isReturn = $sale->sale_type === 'return';
             $returnProportionPercentage = 0;
 
             if ($isReturn && $sale->reference_id) {
-                // Get the original sale
                 $originalSale = Sale::find($sale->reference_id);
 
                 if ($originalSale) {
-                    // Get original product items (exclude charges)
                     $originalProducts = SaleItem::where('sale_id', $originalSale->id)
-                        ->where(function($query) {
+                        ->where(function ($query) {
                             $query->where('item_type', '!=', 'charge')
-                                  ->orWhereNull('item_type');
+                                ->orWhereNull('item_type');
                         })
                         ->get();
 
-                    // Calculate original quantity
                     $originalQuantity = 0;
                     foreach ($originalProducts as $item) {
                         $originalQuantity += $item->quantity;
                     }
 
-                    // Calculate return proportion
                     if ($originalQuantity > 0) {
                         $returnProportionPercentage = ($returnedQuantity / $originalQuantity) * 100;
                     }
 
-                    // Get original charges
                     $originalCharges = SaleItem::where('sale_id', $originalSale->id)
                         ->where('item_type', 'charge')
                         ->get();
 
-                    // Create reversed charges based on original charges and return proportion
                     if ($originalCharges->isNotEmpty()) {
                         foreach ($originalCharges as $originalCharge) {
-                            // Calculate proportional reversed charge amount
                             $reversalAmount = ($originalCharge->unit_price * $returnProportionPercentage) / 100;
-
-                            // Store as negative charge (reversal)
                             $totalChargeAmount -= $reversalAmount;
 
-                            // Create SaleItem for charge reversal with negative amount
                             SaleItem::create([
                                 'sale_id' => $sale->id,
                                 'item_type' => 'charge',
@@ -653,22 +644,20 @@ class POSController extends Controller
                                 'rate_type' => $originalCharge->rate_type,
                                 'base_amount' => $chargeBaseAmount,
                                 'quantity' => 1,
-                                'unit_price' => -$reversalAmount,  // Negative amount for reversal
+                                'unit_price' => -$reversalAmount,
                                 'unit_cost' => 0,
                                 'sale_date' => $sale->sale_date,
-                                'description' => $originalCharge->description . ' (Reversal)',
-                                'notes' => 'Proportional reversal: ' . round($returnProportionPercentage, 2) . '% of original',
+                                'description' => $originalCharge->description.' (Reversal)',
+                                'notes' => 'Proportional reversal: '.round($returnProportionPercentage, 2).'% of original',
                             ]);
                         }
                     }
                 }
             } else {
-                // Normal sale: apply charges as configured
-                if (!empty($charges)) {
+                if (! empty($charges)) {
                     foreach ($charges as $charge) {
                         $chargeAmount = 0;
 
-                        // Calculate charge amount based on rate type
                         if ($charge['rate_type'] === 'percentage') {
                             $chargeAmount = ($chargeBaseAmount * $charge['rate_value']) / 100;
                         } else {
@@ -677,7 +666,6 @@ class POSController extends Controller
 
                         $totalChargeAmount += $chargeAmount;
 
-                        // Create SaleItem for charge
                         SaleItem::create([
                             'sale_id' => $sale->id,
                             'item_type' => 'charge',
@@ -696,7 +684,6 @@ class POSController extends Controller
                 }
             }
 
-            // Update sale with charge amounts (can be negative for returns)
             if ($totalChargeAmount != 0) {
                 $sale->total_charge_amount = $totalChargeAmount;
                 $sale->save();
@@ -715,7 +702,6 @@ class POSController extends Controller
                 'mpesa_pending' => $mpesaPending,
             ], 201);
         } catch (\Exception $e) {
-            // Rollback transaction in case of error
             DB::rollBack();
 
             Log::error('Transaction failed', [
@@ -725,7 +711,6 @@ class POSController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            // Return error response
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }

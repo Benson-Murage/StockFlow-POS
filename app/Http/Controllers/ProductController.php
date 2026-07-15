@@ -2,25 +2,24 @@
 
 namespace App\Http\Controllers;
 
-use Carbon\Carbon;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
+use App\Models\Attachment;
 use App\Models\Collection;
 use App\Models\Contact;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductStock;
-use App\Models\SaleItem;
 use App\Models\PurchaseItem;
 use App\Models\QuantityAdjustment;
-use App\Models\Store;
+use App\Models\SaleItem;
 use App\Models\Setting;
+use App\Models\Store;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
-use App\Models\Attachment;
-
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 class ProductController extends Controller
 {
@@ -54,11 +53,11 @@ class ProductController extends Controller
             ->leftJoin('contacts', 'product_batches.contact_id', '=', 'contacts.id'); // Join with product_stocks using batch_id
 
         // Apply dynamic alert_quantity filter
-        if (!empty($filters['alert_quantity'])) {
+        if (! empty($filters['alert_quantity'])) {
             $query->where('product_stocks.quantity', '<=', $filters['alert_quantity']);
         }
 
-        if (isset($filters['store']) && !empty($filters['store'] != 0)) {
+        if (isset($filters['store']) && ! empty($filters['store'] != 0)) {
             $query->where('product_stocks.store_id', $filters['store']);
         }
 
@@ -69,20 +68,22 @@ class ProductController extends Controller
         // Apply filters based on the status
         if (isset($filters['status']) && $filters['status'] == 0) {
             $query->where('product_batches.is_active', 0);
-        } else if (isset($filters['status']) && $filters['status'] == 'alert') {
+        } elseif (isset($filters['status']) && $filters['status'] == 'alert') {
             $query->whereColumn('product_stocks.quantity', '<=', 'products.alert_quantity');
             $query->where('product_batches.is_active', 1);
-        } else if (isset($filters['status']) && $filters['status'] == 'out_of_stock') {
+        } elseif (isset($filters['status']) && $filters['status'] == 'out_of_stock') {
             $query->where('product_stocks.quantity', '<=', 0);
             $query->where('products.is_stock_managed', 1);
             $query->where('product_batches.is_active', 1);
-        } else $query->where('product_batches.is_active', 1);
+        } else {
+            $query->where('product_batches.is_active', 1);
+        }
 
         // Apply search query if provided
-        if (!empty($filters['search_query'])) {
+        if (! empty($filters['search_query'])) {
             $query->where(function ($query) use ($filters) {
-                $query->where('products.barcode', 'LIKE', '%' . $filters['search_query'] . '%')
-                    ->orWhere('products.name', 'LIKE', '%' . $filters['search_query'] . '%');
+                $query->where('products.barcode', 'LIKE', '%'.$filters['search_query'].'%')
+                    ->orWhere('products.name', 'LIKE', '%'.$filters['search_query'].'%');
             });
         }
 
@@ -93,9 +94,10 @@ class ProductController extends Controller
 
         // Convert image_url to proper storage URLs
         $results->getCollection()->transform(function ($item) {
-            if (!empty($item->image_url)) {
+            if (! empty($item->image_url)) {
                 $item->image_url = Storage::url($item->image_url);
             }
+
             return $item;
         });
 
@@ -111,6 +113,7 @@ class ProductController extends Controller
         // return response()->json($products);
         $stores = Store::select('id', 'name')->get();
         $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
+
         // Render the 'Products' component with data
         return Inertia::render('Product/Product', [
             'products' => $products,
@@ -129,21 +132,22 @@ class ProductController extends Controller
 
         $lastProduct = Product::latest('id')->first();
         do {
-            $nextItemCode = $lastProduct ? ((int)$lastProduct->id + (int)$incrementValue + 1) : (int)$incrementValue + 1;
+            $nextItemCode = $lastProduct ? ((int) $lastProduct->id + (int) $incrementValue + 1) : (int) $incrementValue + 1;
             $lastProduct = Product::where('barcode', $nextItemCode)->first();
             $incrementValue++; // Increment the value to ensure uniqueness
         } while ($lastProduct);
 
         $collection = Collection::select('id', 'name', 'collection_type')->get();
         $contacts = Contact::select('id', 'name')->vendors()->get();
+
         // Render the 'Product/ProductForm' component for adding a new product
         return Inertia::render('Product/ProductForm', [
             'collection' => $collection, // Example if you have categories
             'product_code' => $nextItemCode,
             'pageLabel' => 'Product Details',
             'contacts' => $contacts,
-            'product_alert'=> $miscSettings['product_alert'] ?? 3,
-            'misc_setting'=> $miscSettings,
+            'product_alert' => $miscSettings['product_alert'] ?? 3,
+            'misc_setting' => $miscSettings,
         ]);
     }
 
@@ -159,7 +163,7 @@ class ProductController extends Controller
         }
         $product->meta_data = $metaData;
 
-        if (!empty($product->image_url)) {
+        if (! empty($product->image_url)) {
             // If the image URL exists and is not empty
             $product->image_url = Storage::url($product->image_url);
         }
@@ -180,7 +184,7 @@ class ProductController extends Controller
             'collection' => $collection, // Example if you have categories
             'product' => $product,
             'pageLabel' => 'Product Details',
-            'misc_setting'=> $miscSettings,
+            'misc_setting' => $miscSettings,
         ]);
     }
 
@@ -210,7 +214,7 @@ class ProductController extends Controller
         $imageUrl = null;
         $attachment = null;
         if ($request->hasFile('featured_image')) {
-            $folderPath = 'uploads/' . date('Y') . '/' . date('m');
+            $folderPath = 'uploads/'.date('Y').'/'.date('m');
             $imageUrl = $request->file('featured_image')->store($folderPath, 'public'); // Store the image in the public disk
 
             // Create an attachment using the Attachment model
@@ -283,8 +287,8 @@ class ProductController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'sku' => 'nullable|string|unique:products,sku,' . $id, // Ensure SKU is unique except for the current product
-            'barcode' => 'nullable|string|unique:products,barcode,' . $id,
+            'sku' => 'nullable|string|unique:products,sku,'.$id, // Ensure SKU is unique except for the current product
+            'barcode' => 'nullable|string|unique:products,barcode,'.$id,
             'featured_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10000', // Image validation
             'unit' => 'nullable|string|max:100',
             'alert_quantity' => 'nullable|numeric|min:0',
@@ -322,7 +326,7 @@ class ProductController extends Controller
                 $imageUrl = null; // Set image URL to null
             } elseif ($request->hasFile('featured_image')) {
                 // Handle new image upload
-                $folderPath = 'uploads/' . date('Y') . '/' . date('m');
+                $folderPath = 'uploads/'.date('Y').'/'.date('m');
                 $imageUrl = $request->file('featured_image')->store($folderPath, 'public'); // Store new image and replace the old one
 
                 // Create an attachment using the Attachment model
@@ -385,7 +389,7 @@ class ProductController extends Controller
             DB::rollBack();
 
             // Return an error response
-            return redirect()->back()->withErrors(['error' => 'Failed to update product: ' . $e->getMessage()]);
+            return redirect()->back()->withErrors(['error' => 'Failed to update product: '.$e->getMessage()]);
         }
     }
 
@@ -405,8 +409,8 @@ class ProductController extends Controller
             'product_batches.cost',
             'product_batches.price',
             'product_batches.id AS batch_id',
-            DB::raw("COALESCE(product_stocks.quantity, 0) AS quantity"),
-            DB::raw("COALESCE(product_stocks.quantity, 0) AS stock_quantity"),
+            DB::raw('COALESCE(product_stocks.quantity, 0) AS quantity'),
+            DB::raw('COALESCE(product_stocks.quantity, 0) AS stock_quantity'),
             'products.meta_data',
             'products.product_type',
             'products.alert_quantity',
@@ -418,9 +422,9 @@ class ProductController extends Controller
             ->leftJoin('collections', 'products.category_id', '=', 'collections.id')
             ->where('product_batches.is_active', 1)
             ->where(function ($query) use ($search_query) {
-                $query->where('barcode', 'like', $search_query . '%')
-                    ->orWhere('sku', 'like', '%' . $search_query . '%')
-                    ->orWhere('products.name', 'like', '%' . $search_query . '%');
+                $query->where('barcode', 'like', $search_query.'%')
+                    ->orWhere('sku', 'like', '%'.$search_query.'%')
+                    ->orWhere('products.name', 'like', '%'.$search_query.'%');
             });
 
         // it means, If it is a sale
@@ -452,9 +456,10 @@ class ProductController extends Controller
 
         // Convert image_url to proper storage URLs
         $products = $products->map(function ($item) {
-            if (!empty($item->image_url)) {
+            if (! empty($item->image_url)) {
                 $item->image_url = Storage::url($item->image_url);
             }
+
             return $item;
         });
 
@@ -543,7 +548,7 @@ class ProductController extends Controller
 
         return response()->json([
             'message' => $message,
-            'status' =>  $status,
+            'status' => $status,
             'batch' => $batchResponse,
         ]);
     }
@@ -557,7 +562,7 @@ class ProductController extends Controller
                 'required',
                 'string',
                 'max:255',
-                'unique:product_batches,batch_number,' . $id . ',id,product_id,' . $batch->product_id,
+                'unique:product_batches,batch_number,'.$id.',id,product_id,'.$batch->product_id,
             ],
             'cost' => 'required|numeric|min:0',
             'price' => 'required|numeric|min:0',
@@ -590,7 +595,7 @@ class ProductController extends Controller
         $batch = ProductBatch::findOrFail($batch_id);
 
         $batch->update([
-            'is_featured' => !$batch->is_featured,
+            'is_featured' => ! $batch->is_featured,
         ]);
 
         return response()->json([
@@ -627,7 +632,7 @@ class ProductController extends Controller
                     'purchases' => $purchaseItemCount,
                     'adjustments' => $quantityAdjustmentCount,
                     'stock_records' => $productStockCount,
-                ]
+                ],
             ], 422);
         }
 
@@ -641,6 +646,7 @@ class ProductController extends Controller
     public function getProductsResponse($store_id)
     {
         $products = $this->getProducts($store_id);
+
         return response()->json([
             'products' => $products,
         ], 200);
@@ -661,7 +667,7 @@ class ProductController extends Controller
             'shop_logo',
         ])->get();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        if (!empty($settingArray['shop_logo'])) {
+        if (! empty($settingArray['shop_logo'])) {
             $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
         }
 
@@ -683,7 +689,7 @@ class ProductController extends Controller
     {
         $batch = ProductBatch::with('product')->find($batch_id);
 
-        if (!$batch || !$batch->product) {
+        if (! $batch || ! $batch->product) {
             abort(404);
         }
 

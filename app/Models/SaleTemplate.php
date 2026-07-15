@@ -8,7 +8,11 @@ class SaleTemplate extends Model
 {
     protected $fillable = [
         'name',
+        'note',
         'cart_items',
-        'form_state',
+    ];
+
+    protected $casts = [
+        'cart_items' => 'array',
     ];
 }

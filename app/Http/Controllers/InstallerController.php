@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\InstallerService;
+use DateTimeZone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use DateTimeZone;
 
 class InstallerController extends Controller
 {
@@ -35,9 +35,10 @@ class InstallerController extends Controller
     {
         try {
             $requirements = $this->installer->checkRequirements();
+
             return view('installer.requirements', compact('requirements'));
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to check requirements: ' . $e->getMessage());
+            return back()->with('error', 'Failed to check requirements: '.$e->getMessage());
         }
     }
 
@@ -47,6 +48,7 @@ class InstallerController extends Controller
     public function database()
     {
         $drivers = config('installer.database_drivers');
+
         return view('installer.database', compact('drivers'));
     }
 
@@ -72,11 +74,12 @@ class InstallerController extends Controller
             }
 
             $result = $this->installer->testDatabaseConnection($request->all());
+
             return response()->json($result);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Database test failed: ' . $e->getMessage(),
+                'message' => 'Database test failed: '.$e->getMessage(),
                 'trace' => config('app.debug') ? $e->getTraceAsString() : null,
             ], 500);
         }
@@ -93,7 +96,7 @@ class InstallerController extends Controller
 
             return view('installer.settings', compact('timezones'));
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to load settings: ' . $e->getMessage());
+            return back()->with('error', 'Failed to load settings: '.$e->getMessage());
         }
     }
 
@@ -104,9 +107,10 @@ class InstallerController extends Controller
     {
         try {
             $defaultCurrency = config('installer.default_currency');
+
             return view('installer.store', compact('defaultCurrency'));
         } catch (\Exception $e) {
-            return back()->with('error', 'Failed to load store settings: ' . $e->getMessage());
+            return back()->with('error', 'Failed to load store settings: '.$e->getMessage());
         }
     }
 
@@ -131,6 +135,10 @@ class InstallerController extends Controller
      */
     public function processInstallation(Request $request)
     {
+        if ($this->installer->isInstalled()) {
+            return redirect('/login')->with('error', 'Application is already installed.');
+        }
+
         // Validate request
         $validator = Validator::make($request->all(), [
             // Database
@@ -164,7 +172,7 @@ class InstallerController extends Controller
             'admin_name' => 'required|string|max:255',
             'admin_username' => 'required|string|max:255|alpha_dash',
             'admin_email' => 'required|email|max:255',
-            'admin_password' => 'required|string|min:8|confirmed',
+            'admin_password' => ['required', 'string', 'min:12', 'regex:/[A-Z]/', 'regex:/[a-z]/', 'regex:/[0-9]/', 'regex:/[^A-Za-z0-9]/', 'confirmed'],
         ]);
 
         if ($validator->fails()) {
@@ -191,8 +199,9 @@ class InstallerController extends Controller
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return back()
-                ->with('error', 'Failed to write environment file: ' . $e->getMessage())
+                ->with('error', 'Failed to write environment file: '.$e->getMessage())
                 ->withInput();
         }
 
@@ -235,8 +244,9 @@ class InstallerController extends Controller
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString(),
             ]);
+
             return back()
-                ->with('error', 'Installation failed: ' . $e->getMessage())
+                ->with('error', 'Installation failed: '.$e->getMessage())
                 ->withInput();
         }
     }
@@ -247,13 +257,13 @@ class InstallerController extends Controller
     public function complete()
     {
         try {
-            if (!$this->installer->isInstalled()) {
+            if (! $this->installer->isInstalled()) {
                 return redirect()->route('installer.welcome');
             }
 
             return view('installer.complete');
         } catch (\Exception $e) {
-            return back()->with('error', 'Installation verification failed: ' . $e->getMessage());
+            return back()->with('error', 'Installation verification failed: '.$e->getMessage());
         }
     }
 }

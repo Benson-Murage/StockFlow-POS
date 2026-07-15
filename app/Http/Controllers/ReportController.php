@@ -2,23 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
 use App\Models\CashLog;
-use App\Models\Store;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
-use App\Models\Sale;
-use App\Models\Purchase;
 use App\Models\Contact;
-use App\Models\Transaction;
-use App\Models\PurchaseTransaction;
-use App\Models\PurchaseItem;
-use App\Models\SaleItem;
-use App\Models\User;
 use App\Models\Expense;
+use App\Models\Purchase;
+use App\Models\PurchaseItem;
+use App\Models\PurchaseTransaction;
 use App\Models\SalaryRecord;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\Store;
+use App\Models\Transaction;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class ReportController extends Controller
 {
@@ -28,7 +28,9 @@ class ReportController extends Controller
         $user = $request->user;
         $store_id = $request->store_id;
 
-        if (empty($transaction_date)) $transaction_date = Carbon::today()->toDateString();
+        if (empty($transaction_date)) {
+            $transaction_date = Carbon::today()->toDateString();
+        }
 
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
         if (Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin') {
@@ -75,13 +77,13 @@ class ReportController extends Controller
 
         if (Auth::user()->user_role === 'admin' || Auth::user()->user_role === 'super-admin') {
         } else {
-            if (!isset($store_id)) {
+            if (! isset($store_id)) {
                 $cashLogs = $cashLogs->where('cash_logs.store_id', Auth::user()->store_id);
             }
         }
 
-
         $cashLogs = $cashLogs->get();
+
         return Inertia::render('Report/DailyCashReport', [
             'stores' => $stores,
             'logs' => $cashLogs,
@@ -114,16 +116,16 @@ class ReportController extends Controller
         } elseif ($request->transaction_type === 'open_cashier') {
             $amount = abs($amount); // Opening cashier balance should be positive
             $actualTransactionType = 'cash_in';
-            $description = $description ?: "Opening Cashier Balance";
+            $description = $description ?: 'Opening Cashier Balance';
             $source = 'deposit';
         } elseif ($request->transaction_type === 'close_cashier') {
             $amount = -abs($amount); // Closing cashier balance as negative cash out
             $actualTransactionType = 'cash_out';
             $source = 'withdrawal';
-            $description = $description ?: "Closing Cashier Balance";
+            $description = $description ?: 'Closing Cashier Balance';
         }
         // Create a new Transaction instance
-        $cashLog = new CashLog();
+        $cashLog = new CashLog;
         $cashLog->description = $request->description;
         $cashLog->amount = $amount;
         $cashLog->transaction_date = $request->transaction_date;
@@ -135,7 +137,7 @@ class ReportController extends Controller
 
         // Return a success response
         return response()->json([
-            'message' => "Transaction added successfully",
+            'message' => 'Transaction added successfully',
         ], 200);
     }
 
@@ -178,7 +180,7 @@ class ReportController extends Controller
 
             // Add the related Transaction records
             foreach ($sale->transactions as $transaction) {
-                $transactionDescription = ucfirst($transaction->payment_method) . ' | #' . $sale->invoice_number;
+                $transactionDescription = ucfirst($transaction->payment_method).' | #'.$sale->invoice_number;
                 $report[] = [
                     'date' => $transaction->transaction_date,
                     'description' => $transactionDescription,
@@ -197,6 +199,7 @@ class ReportController extends Controller
         // return response()->json($report);
 
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
+
         return Inertia::render('Report/SalesReport', [
             'stores' => $stores,
             'report' => $report,
@@ -263,7 +266,7 @@ class ReportController extends Controller
 
             // Add related Transaction records (payment or refund - credit)
             foreach ($sale->transactions as $transaction) {
-                $transactionDescription = ucfirst($transaction->payment_method) . ' | #' . $sale->invoice_number;
+                $transactionDescription = ucfirst($transaction->payment_method).' | #'.$sale->invoice_number;
                 $report[] = [
                     'date' => $transaction->transaction_date,
                     'description' => $transactionDescription,
@@ -280,7 +283,7 @@ class ReportController extends Controller
             ->get();
 
         foreach ($independentTransactions as $transaction) {
-            $transactionDescription = ucfirst($transaction->payment_method) . ' #' . str_pad($transaction->id, 4, '0', STR_PAD_LEFT) . ($transaction->note ? ' | ' . $transaction->note : '');
+            $transactionDescription = ucfirst($transaction->payment_method).' #'.str_pad($transaction->id, 4, '0', STR_PAD_LEFT).($transaction->note ? ' | '.$transaction->note : '');
             // Check if transaction type is 'account' and the amount is negative, then treat it as debit
             if ($transaction->transaction_type === 'account' && $transaction->amount < 0) {
                 $debit = abs($transaction->amount); // Negative amount means debit (amount owed)
@@ -307,6 +310,7 @@ class ReportController extends Controller
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
         $contacts = Contact::select('id', 'name', 'balance')->customers()->get();
         $contact = Contact::find($contact_id);
+
         return Inertia::render('Report/ContactReport', [
             'stores' => $stores,
             'report' => $report,
@@ -376,7 +380,7 @@ class ReportController extends Controller
 
             // Add related Transaction records (payment or refund - credit)
             foreach ($purchase->transactions as $transaction) {
-                $transactionDescription = ucfirst($transaction->payment_method) . ' | #' . $purchase->reference_no;
+                $transactionDescription = ucfirst($transaction->payment_method).' | #'.$purchase->reference_no;
                 $report[] = [
                     'date' => $transaction->transaction_date,
                     'description' => $transactionDescription,
@@ -394,7 +398,7 @@ class ReportController extends Controller
             ->get();
 
         foreach ($independentTransactions as $transaction) {
-            $transactionDescription = ucfirst($transaction->payment_method) . ($transaction->note ? ' | ' . $transaction->note : '');
+            $transactionDescription = ucfirst($transaction->payment_method).($transaction->note ? ' | '.$transaction->note : '');
             // Check if transaction type is 'account' and the amount is negative, then treat it as debit
             if ($transaction->transaction_type === 'account' && $transaction->amount < 0) {
                 $debit = abs($transaction->amount); // Negative amount means debit (amount owed)
@@ -420,6 +424,7 @@ class ReportController extends Controller
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
         $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
         $contact = Contact::find($contact_id);
+
         return Inertia::render('Report/ContactReport', [
             'stores' => $stores,
             'report' => $report,
@@ -447,8 +452,8 @@ class ReportController extends Controller
             'unit_price',
             'unit_cost',
             DB::raw(($type === 'sale') ? 'sale_items.discount as discount' : 'purchase_items.discount as discount'),
-            DB::raw('COALESCE(products.name, ' .
-                ($type === 'sale' ? 'sale_items.description' : 'purchase_items.description') . ') as name')
+            DB::raw('COALESCE(products.name, '.
+                ($type === 'sale' ? 'sale_items.description' : 'purchase_items.description').') as name')
         );
 
         // Join with the products table to get the product name
@@ -481,7 +486,7 @@ class ReportController extends Controller
         return response()->json([
             'payments' => $paymentResults,
             'items' => $itemResults,
-            'details' => $details
+            'details' => $details,
         ]);
     }
 
@@ -527,21 +532,22 @@ class ReportController extends Controller
         $report['card_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['Card', 'card'])->where('amount', '>=', 0)->sum('amount');
         $report['cheque_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['Cheque', 'cheque'])->where('amount', '>=', 0)->sum('amount');
         $report['credit_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['Credit', 'credit'])->where('amount', '>=', 0)->sum('amount');
-        
+
         // Total payments received
         $report['total_payments'] = $report['cash_sale'] + $report['mpesa_sale'] + $report['card_sale'] + $report['cheque_sale'] + $report['credit_sale'];
-        
+
         // Net profit after expenses
         $report['net_profit'] = ($report['total_profit'] ?? 0) - $report['total_expenses'];
-        
+
         // Sales count
         $report['sales_count'] = Sale::StoreId($store_id)->DateFilter($start_date, $end_date)->count();
-        
+
         // Average sale amount
         $report['average_sale'] = $report['sales_count'] > 0 ? ($report['total_sales'] / $report['sales_count']) : 0;
-        
+
         // Outstanding balance (sales not fully paid)
         $report['outstanding_balance'] = ($report['total_sales'] ?? 0) - ($report['total_received'] ?? 0);
+
         return Inertia::render('Report/SummaryReport', [
             'pageLabel' => 'Summary Report',
             'stores' => $stores,

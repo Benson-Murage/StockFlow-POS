@@ -2,10 +2,8 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
-use App\Models\Employee;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 
 class EmployeeSeeder extends Seeder
 {
@@ -13,6 +11,8 @@ class EmployeeSeeder extends Seeder
     {
         $superAdmin = User::where('user_role', 'super-admin')->first();
         $createdBy = $superAdmin ? $superAdmin->id : 1;
+        $store = \App\Models\Store::first();
+        $storeId = $store ? $store->id : 1;
 
         $employees = [
             [
@@ -25,7 +25,7 @@ class EmployeeSeeder extends Seeder
                 'role' => 'Sales Associate',
                 'status' => 'Active',
                 'gender' => 'Male',
-                'store_id' => 1,
+                'store_id' => $storeId,
                 'balance' => 0,
             ],
             [
@@ -38,7 +38,7 @@ class EmployeeSeeder extends Seeder
                 'role' => 'Cashier',
                 'status' => 'Active',
                 'gender' => 'Female',
-                'store_id' => 1,
+                'store_id' => $storeId,
                 'balance' => 0,
             ],
             [
@@ -51,7 +51,7 @@ class EmployeeSeeder extends Seeder
                 'role' => 'Stock Clerk',
                 'status' => 'Active',
                 'gender' => 'Male',
-                'store_id' => 1,
+                'store_id' => $storeId,
                 'balance' => 0,
             ],
         ];

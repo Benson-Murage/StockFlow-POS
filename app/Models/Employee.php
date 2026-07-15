@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Traits\Userstamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\Userstamps;
 
 class Employee extends Model
 {
@@ -25,12 +25,20 @@ class Employee extends Model
         'gender',
         'balance',
         'created_by',
-        'store_id'
+        'store_id',
     ];
 
     protected $casts = [
         'joined_at' => 'date',
     ];
+
+    /**
+     * Get the store for this employee
+     */
+    public function store()
+    {
+        return $this->belongsTo(Store::class);
+    }
 
     /**
      * Get all salary records for this employee
@@ -62,6 +70,7 @@ class Employee extends Model
     public function getLastSalaryDateAttribute()
     {
         $lastSalary = $this->salaryRecords()->latest('salary_date')->first();
+
         return $lastSalary ? $lastSalary->salary_date : null;
     }
 }

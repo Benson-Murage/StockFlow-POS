@@ -1,14 +1,14 @@
 <?php
 
 namespace Database\Seeders;
-use Illuminate\Support\Facades\Hash;
 
-use App\Models\User;
 use App\Models\Store;
-use Spatie\Permission\Models\Role;
+use App\Models\User;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Permission;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
 {
@@ -20,10 +20,10 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
         Store::create([
             'name' => 'StockFlowPOS',
-            'address'=>'Your business address',
-            'contact_number'=>'00000001',
-            'sale_prefix'=>'IS',
-            'current_sale_number'=>0,
+            'address' => 'Your business address',
+            'contact_number' => '00000001',
+            'sale_prefix' => 'IS',
+            'current_sale_number' => 0,
         ]);
 
         $superAdminRole = Role::firstOrCreate(['name' => 'super-admin']);
@@ -53,6 +53,11 @@ class DatabaseSeeder extends Seeder
             'settings',
             'users',
             'audit',
+            'profile',
+            'dashboard',
+            'reports',
+            'sale-templates',
+            'quantity',
         ];
 
         foreach ($permissions as $permission) {
@@ -88,14 +93,22 @@ class DatabaseSeeder extends Seeder
 
         $userPermissions = [
             'products',
-            'pos'
+            'pos',
         ];
         $cashierRole->givePermissionTo($userPermissions);
         // Create or update admin users without resetting passwords if they exist
-        $masterPassword = env('SEEDER_MASTER_PASSWORD', 'admin123');
-        $adminPassword = env('SEEDER_ADMIN_PASSWORD', 'admin123');
-        $userPassword = env('SEEDER_USER_PASSWORD', 'admin123');
-        
+        $masterPassword = env('SEEDER_MASTER_PASSWORD');
+        $adminPassword = env('SEEDER_ADMIN_PASSWORD');
+        $userPassword = env('SEEDER_USER_PASSWORD');
+
+        if (empty($masterPassword) || empty($adminPassword) || empty($userPassword)) {
+            logger()->warning('Seeder passwords not set via environment variables. Using generated strong passwords.');
+        }
+
+        $masterPassword = $masterPassword ?: bin2hex(random_bytes(16));
+        $adminPassword = $adminPassword ?: bin2hex(random_bytes(16));
+        $userPassword = $userPassword ?: bin2hex(random_bytes(16));
+
         $superAdmin = User::updateOrCreate(
             ['email' => 'super.admin@stockflow.com'],
             [
@@ -107,7 +120,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
         $superAdmin->assignRole($superAdminRole);
-        
+
         $admin = User::updateOrCreate(
             ['email' => 'admin@stockflow.com'],
             [
@@ -119,7 +132,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
         $admin->assignRole($adminRole);
-        
+
         $user = User::updateOrCreate(
             ['email' => 'user@stockflow.com'],
             [
@@ -131,7 +144,7 @@ class DatabaseSeeder extends Seeder
             ]
         );
         $user->assignRole($cashierRole);
-        
+
         // Log generated credentials for initial setup
         if (env('APP_ENV') === 'local') {
             logger()->info('Seeder credentials generated', [

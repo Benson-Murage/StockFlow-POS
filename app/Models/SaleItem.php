@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Traits\Userstamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\Userstamps;
 
 class SaleItem extends Model
 {
@@ -54,9 +54,10 @@ class SaleItem extends Model
 
     public function scopeDateFilter($query, $start_date, $end_date)
     {
-        if (!empty($start_date) && !empty($end_date)) {
+        if (! empty($start_date) && ! empty($end_date)) {
             return $query->whereBetween('sale_date', [$start_date, $end_date]);
         }
+
         return $query;
     }
 
@@ -67,6 +68,7 @@ class SaleItem extends Model
                 ->where('sales.store_id', $storeId)
                 ->select('sale_items.*');
         }
+
         return $query;
     }
 }

@@ -29,7 +29,7 @@ class AuditObserver
 
     private function log(string $event, $model, ?array $oldValues, ?array $newValues): void
     {
-        if (!is_object($model) || !class_exists(get_class($model))) {
+        if (! is_object($model) || ! class_exists(get_class($model))) {
             return;
         }
 

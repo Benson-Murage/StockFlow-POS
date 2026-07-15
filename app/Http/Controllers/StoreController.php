@@ -4,22 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Models\Store;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
-use Illuminate\Support\Facades\Redirect;
 use Spatie\Activitylog\Models\Activity;
-use Illuminate\Support\Facades\Auth;
 
 class StoreController extends Controller
 {
     public function index()
     {
         $currentStoreId = session('store_id');
-        $stores = Store::select('id','name', 'address', 'contact_number', 'created_at','sale_prefix', 'current_sale_number')->get();
+        $stores = Store::select('id', 'name', 'address', 'contact_number', 'created_at', 'sale_prefix', 'current_sale_number')->get();
+
         return Inertia::render('Store/Store', [
             'stores' => $stores,
             'current_store_id' => $currentStoreId,
-            'pageLabel'=>'Stores',
+            'pageLabel' => 'Stores',
         ]);
     }
 

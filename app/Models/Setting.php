@@ -7,9 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Class Settings
- * @package App\Models
  */
-
 class Setting extends Model
 {
     use HasFactory;
@@ -25,6 +23,7 @@ class Setting extends Model
                 return $decodedValue;
             }
         }
+
         return null;
     }
 
@@ -39,6 +38,7 @@ class Setting extends Model
         if ($setting) {
             return explode(',', $setting->meta_value);
         }
+
         return [];
     }
 }

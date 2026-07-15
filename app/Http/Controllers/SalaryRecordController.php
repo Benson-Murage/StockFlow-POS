@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\SalaryRecord;
 use App\Models\CashLog;
-use Inertia\Inertia;
 use App\Models\Employee;
+use App\Models\SalaryRecord;
 use App\Models\Store;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
 
 class SalaryRecordController extends Controller
 {
@@ -52,6 +52,7 @@ class SalaryRecordController extends Controller
         $perPage = $filters['per_page'] ?? 100;
         $results = $query->paginate($perPage);
         $results->appends($filters);
+
         return $results;
     }
 
@@ -84,7 +85,7 @@ class SalaryRecordController extends Controller
             'net_salary' => 'required|numeric',
             'salary_from' => 'required|string', // Change to appropriate validation
             'store_id' => 'required',
-            'adjusts_balance'=> 'required',
+            'adjusts_balance' => 'required',
             'remarks' => 'nullable|string',
         ]);
 
@@ -94,7 +95,7 @@ class SalaryRecordController extends Controller
             // Create a new salary record
             $salaryRecord = SalaryRecord::create($validatedData);
 
-            if ($salaryRecord->salary_from == "Cash Drawer") {
+            if ($salaryRecord->salary_from == 'Cash Drawer') {
                 CashLog::create([
                     'transaction_date' => $salaryRecord->salary_date,  // Use expense_date as transaction_date
                     'transaction_type' => 'cash_out',  // Set the transaction type as 'withdrawal'
@@ -115,6 +116,7 @@ class SalaryRecordController extends Controller
             }
 
             DB::commit();
+
             return response()->json(['message' => 'Salary added successfully'], 200);
         } catch (\Exception $e) {
             // Rollback transaction in case of error
@@ -137,14 +139,14 @@ class SalaryRecordController extends Controller
         // Find the salary record by ID
         $salaryRecord = SalaryRecord::find($id);
 
-        if (!$salaryRecord) {
+        if (! $salaryRecord) {
             return response()->json(['message' => 'Salary record not found'], 404);
         }
 
         DB::beginTransaction();
         try {
             // Check if the salary record was created with a "Cash Drawer" payment method
-            if ($salaryRecord->salary_from == "Cash Drawer") {
+            if ($salaryRecord->salary_from == 'Cash Drawer') {
                 // Find the associated CashLog entry using reference_id
                 $cashLog = CashLog::where('reference_id', $salaryRecord->id)
                     ->where('source', 'salary') // Ensure source is 'salary'
@@ -167,6 +169,7 @@ class SalaryRecordController extends Controller
             $salaryRecord->delete();
 
             DB::commit();
+
             return response()->json(['message' => 'Salary record and related CashLog deleted successfully'], 200);
         } catch (\Exception $e) {
             // Rollback transaction in case of error

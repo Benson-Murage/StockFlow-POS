@@ -2,17 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
-use App\Models\ProductBatch;
-use App\Models\ProductStock;
-use App\Models\Contact;
 use App\Models\Charge;
+use App\Models\Contact;
+use App\Models\Product;
+use App\Models\ProductStock;
 use App\Models\Sale;
-use App\Models\SaleItem;
 use App\Models\Transaction;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class SyncController extends Controller
 {
@@ -36,14 +34,14 @@ class SyncController extends Controller
     {
         $table = $request->query('table');
 
-        if (!$table || !in_array($table, self::ALLOWED_TABLES)) {
+        if (! $table || ! in_array($table, self::ALLOWED_TABLES)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Invalid table. Allowed: ' . implode(', ', self::ALLOWED_TABLES),
+                'message' => 'Invalid table. Allowed: '.implode(', ', self::ALLOWED_TABLES),
             ], 400);
         }
 
-        return match($table) {
+        return match ($table) {
             'products' => $this->getProducts($request),
             'contacts' => $this->getContacts($request),
             'charges' => $this->getCharges($request),
@@ -59,7 +57,7 @@ class SyncController extends Controller
     {
         $table = $request->query('table');
 
-        return match($table) {
+        return match ($table) {
             'sales' => $this->syncSales($request),
             'transactions' => $this->syncTransactions($request),
             'contacts' => $this->syncContacts($request),
@@ -73,13 +71,13 @@ class SyncController extends Controller
      */
     private function getProducts(Request $request)
     {
-        $storeId = $request->query('store_id', 1);
+        $storeId = (int) $request->query('store_id', 1);
         $lastSync = $this->parseTimestamp($request->query('last_sync'));
 
         $query = Product::query()
             ->select(
                 'products.id',
-                DB::raw("{$storeId} AS store_id"),
+                DB::raw((int) $storeId.' AS store_id'),
                 'products.name',
                 'products.description',
                 'products.sku',
@@ -101,7 +99,7 @@ class SyncController extends Controller
                 'pb.price',
                 'pb.discount',
                 'pb.discount_percentage',
-                DB::raw("COALESCE(product_stocks.quantity, 0) AS stock_quantity"),
+                DB::raw('COALESCE(product_stocks.quantity, 0) AS stock_quantity'),
                 DB::raw("GREATEST(
                     products.updated_at,
                     pb.updated_at,
@@ -109,18 +107,18 @@ class SyncController extends Controller
                 ) AS last_modified")
             )
             ->leftJoin('product_batches AS pb', 'products.id', '=', 'pb.product_id')
-            ->leftJoin('product_stocks', function($join) use ($storeId) {
+            ->leftJoin('product_stocks', function ($join) use ($storeId) {
                 $join->on('pb.id', '=', 'product_stocks.batch_id')
-                     ->where('product_stocks.store_id', '=', $storeId);
+                    ->where('product_stocks.store_id', '=', $storeId);
             })
             ->where('pb.is_active', 1);
 
         if ($lastSync) {
             $lastSyncStr = $lastSync->toDateTimeString();
-            $query->where(function($q) use ($lastSyncStr) {
+            $query->where(function ($q) use ($lastSyncStr) {
                 $q->whereRaw('products.updated_at >= ?', [$lastSyncStr])
-                  ->orWhereRaw('pb.updated_at >= ?', [$lastSyncStr])
-                  ->orWhereRaw('product_stocks.updated_at >= ?', [$lastSyncStr]);
+                    ->orWhereRaw('pb.updated_at >= ?', [$lastSyncStr])
+                    ->orWhereRaw('product_stocks.updated_at >= ?', [$lastSyncStr]);
             });
         }
 
@@ -355,7 +353,7 @@ class SyncController extends Controller
     {
         $storeId = $request->query('store_id');
 
-        if (!$storeId) {
+        if (! $storeId) {
             return response()->json(['status' => 'error', 'message' => 'store_id required'], 400);
         }
 
@@ -376,7 +374,7 @@ class SyncController extends Controller
         $storeId = $request->input('store_id');
         $sales = $request->input('sales', []);
 
-        if (!$storeId || empty($sales)) {
+        if (! $storeId || empty($sales)) {
             return response()->json(['status' => 'error', 'message' => 'store_id and sales required'], 400);
         }
 
@@ -390,7 +388,7 @@ class SyncController extends Controller
             } catch (\Exception $e) {
                 $errors[] = [
                     'invoice_number' => $saleData['invoice_number'] ?? 'unknown',
-                    'error' => $e->getMessage()
+                    'error' => $e->getMessage(),
                 ];
             }
         }
@@ -398,7 +396,7 @@ class SyncController extends Controller
         return response()->json([
             'status' => empty($errors) ? 'success' : 'partial',
             'synced' => $synced,
-            'errors' => $errors
+            'errors' => $errors,
         ]);
     }
 
@@ -410,7 +408,7 @@ class SyncController extends Controller
         $storeId = $request->input('store_id');
         $transactions = $request->input('transactions', []);
 
-        if (!$storeId || empty($transactions)) {
+        if (! $storeId || empty($transactions)) {
             return response()->json(['status' => 'error', 'message' => 'store_id and transactions required'], 400);
         }
 
@@ -425,8 +423,8 @@ class SyncController extends Controller
                         'sales_id' => $txnData['sales_id'] ?? null,
                         'store_id' => $storeId,
                         'contact_id' => $txnData['contact_id'],
-                        'transaction_date' => isset($txnData['transaction_date']) 
-                            ? $this->parseTimestamp($txnData['transaction_date']) 
+                        'transaction_date' => isset($txnData['transaction_date'])
+                            ? $this->parseTimestamp($txnData['transaction_date'])
                             : now(),
                         'amount' => $txnData['amount'],
                         'payment_method' => $txnData['payment_method'] ?? 'Cash',
@@ -441,6 +439,7 @@ class SyncController extends Controller
             return response()->json(['status' => 'success', 'synced' => $synced]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
@@ -478,6 +477,7 @@ class SyncController extends Controller
             return response()->json(['status' => 'success', 'synced' => $synced]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
@@ -490,7 +490,7 @@ class SyncController extends Controller
         $storeId = $request->input('store_id');
         $updates = $request->input('updates', []);
 
-        if (!$storeId || empty($updates)) {
+        if (! $storeId || empty($updates)) {
             return response()->json(['status' => 'error', 'message' => 'store_id and updates required'], 400);
         }
 
@@ -514,6 +514,7 @@ class SyncController extends Controller
             return response()->json(['status' => 'success', 'updated' => $updated]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
@@ -532,7 +533,7 @@ class SyncController extends Controller
         }
 
         // Transform offline sale data to match checkout request format
-        $checkoutRequest = new Request();
+        $checkoutRequest = new Request;
 
         // Parse items
         $items = isset($saleData['items'])
@@ -609,7 +610,7 @@ class SyncController extends Controller
         $checkoutRequest->replace($requestData);
 
         // Call POSController checkout method
-        $posController = new POSController();
+        $posController = new POSController;
         $response = $posController->checkout($checkoutRequest);
 
         // Check if response is successful
@@ -630,7 +631,7 @@ class SyncController extends Controller
      */
     private function parseTimestamp($timestamp)
     {
-        if (!$timestamp) {
+        if (! $timestamp) {
             return null;
         }
 

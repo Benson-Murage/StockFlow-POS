@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('product_batches') && !Schema::hasColumn('product_batches', 'discount_percentage')) {
+        if (Schema::hasTable('product_batches') && ! Schema::hasColumn('product_batches', 'discount_percentage')) {
             Schema::table('product_batches', function (Blueprint $table) {
                 $table->decimal('discount_percentage', 5, 2)->nullable()->after('discount');
             });

@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
+use App\Traits\Userstamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\Userstamps;
 
 class Product extends Model
 {
     use HasFactory;
     use SoftDeletes;
     use Userstamps;
-    
+
     protected $fillable = [
         'name',
         'description',
@@ -34,21 +34,26 @@ class Product extends Model
     ];
 
     protected $casts = [
-        'meta_data' => 'array', // Ensure the meta_data column is treated as an array
+        'meta_data' => 'array',
     ];
 
     public function batches()
     {
-        return $this->hasMany(ProductBatch::class, 'product_id');
+        return $this->hasMany(ProductBatch::class);
     }
 
     public function stocks()
     {
-        return $this->hasMany(ProductStock::class, 'product_id');
+        return $this->hasMany(ProductStock::class);
     }
 
     public function collections()
     {
         return $this->belongsToMany(Collection::class, 'collection_product');
+    }
+
+    public function attachment()
+    {
+        return $this->belongsTo(Attachment::class, 'attachment_id');
     }
 }

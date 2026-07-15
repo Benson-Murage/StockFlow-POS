@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\ReloadAndBillMeta;
 use App\Models\Store;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ReloadController extends Controller
@@ -32,15 +32,15 @@ class ReloadController extends Controller
             ->leftJoin('contacts', 'sales.contact_id', '=', 'contacts.id');
 
         // Apply search query if provided
-        if (!empty($filters['search_query'])) {
+        if (! empty($filters['search_query'])) {
             $query->where(function ($query) use ($filters) {
-                $query->where('reload_and_bill_metas.account_number', 'LIKE', '%' . $filters['search_query'] . '%')
-                    ->orWhere('products.name', 'LIKE', '%' . $filters['search_query'] . '%');
+                $query->where('reload_and_bill_metas.account_number', 'LIKE', '%'.$filters['search_query'].'%')
+                    ->orWhere('products.name', 'LIKE', '%'.$filters['search_query'].'%');
             });
         }
 
         // Apply filters for date range if provided
-        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+        if (! empty($filters['start_date']) && ! empty($filters['end_date'])) {
             $query->whereBetween('sale_items.sale_date', [$filters['start_date'], $filters['end_date']]);
         }
 
@@ -69,7 +69,6 @@ class ReloadController extends Controller
         ]);
     }
 
-
     public function update(Request $request, $id)
     {
         try {
@@ -87,12 +86,12 @@ class ReloadController extends Controller
 
             // Return success response
             return response()->json([
-                'message' => 'Account number updated successfully!'
+                'message' => 'Account number updated successfully!',
             ], 200);
         } catch (\Exception $e) {
             // Handle any errors and send failure response
             return response()->json([
-                'message' => $e->getMessage() // You can also customize this to return more user-friendly messages
+                'message' => $e->getMessage(), // You can also customize this to return more user-friendly messages
             ], 500);
         }
     }

@@ -2,44 +2,48 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
 use App\Models\Expense;
 use App\Models\Store;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class ExpenseController extends Controller
 {
-    public function getExpenses($filters){
+    public function getExpenses($filters)
+    {
         $query = Expense::query();
-        $query= $query->orderBy('id', 'desc');
-        
-        if(isset($filters['start_date']) && isset($filters['end_date'])){
+        $query = $query->orderBy('id', 'desc');
+
+        if (isset($filters['start_date']) && isset($filters['end_date'])) {
             $query->whereBetween('expense_date', [$filters['start_date'], $filters['end_date']]);
         }
 
-        if (!empty($filters['search_query'])) {
+        if (! empty($filters['search_query'])) {
             $query->where('description', 'like', "%{$filters['search_query']}%");
         }
 
         $results = $query->paginate(25);
         $results->appends($filters);
+
         return $results;
     }
 
-    public function index(Request $request){
+    public function index(Request $request)
+    {
         $filters = $request->only(['start_date', 'end_date', 'search_query']);
         $stores = Store::select('id', 'name')->get();
         $expenses = $this->getExpenses($filters);
 
         return Inertia::render('Expense/Expense', [
             'expenses' => $expenses,
-            'stores'=>$stores,
-            'pageLabel'=>'Expenses',
+            'stores' => $stores,
+            'pageLabel' => 'Expenses',
         ]);
     }
 
-    public function store(Request $request){
-        $expense = new Expense();
+    public function store(Request $request)
+    {
+        $expense = new Expense;
         $expense->description = $request->description;
         $expense->amount = $request->amount;
         $expense->expense_date = $request->expense_date;
@@ -48,7 +52,7 @@ class ExpenseController extends Controller
         $expense->save();
 
         return response()->json([
-            'message'=>"Expense added successfully",
+            'message' => 'Expense added successfully',
         ], 200);
     }
 
@@ -56,7 +60,7 @@ class ExpenseController extends Controller
     {
         $expense = Expense::find($id);
 
-        if (!$expense) {
+        if (! $expense) {
             return response()->json(['message' => 'Expense not found'], 404);
         }
 

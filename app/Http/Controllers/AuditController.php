@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class AuditController extends Controller
 {
@@ -31,38 +31,38 @@ class AuditController extends Controller
             DB::raw('users.name as user_name'),
             DB::raw('users.email as user_email'),
         ])
-        ->leftJoin('users', 'audit_logs.user_id', '=', 'users.id')
-        ->orderBy('audit_logs.created_at', 'desc');
+            ->leftJoin('users', 'audit_logs.user_id', '=', 'users.id')
+            ->orderBy('audit_logs.created_at', 'desc');
 
-        if (!empty($filters['user_id'])) {
+        if (! empty($filters['user_id'])) {
             $query->where('audit_logs.user_id', $filters['user_id']);
         }
 
-        if (!empty($filters['action'])) {
-            $query->where('audit_logs.action', 'like', '%' . $filters['action'] . '%');
+        if (! empty($filters['action'])) {
+            $query->where('audit_logs.action', 'like', '%'.$filters['action'].'%');
         }
 
-        if (!empty($filters['model_type'])) {
-            $query->where('audit_logs.model_type', 'like', '%' . $filters['model_type'] . '%');
+        if (! empty($filters['model_type'])) {
+            $query->where('audit_logs.model_type', 'like', '%'.$filters['model_type'].'%');
         }
 
-        if (!empty($filters['start_date'])) {
+        if (! empty($filters['start_date'])) {
             $query->whereDate('audit_logs.created_at', '>=', $filters['start_date']);
         }
 
-        if (!empty($filters['end_date'])) {
+        if (! empty($filters['end_date'])) {
             $query->whereDate('audit_logs.created_at', '<=', $filters['end_date']);
         }
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $search = $filters['search'];
             $query->where(function ($q) use ($search) {
                 $q->where('audit_logs.action', 'like', "%{$search}%")
-                  ->orWhere('audit_logs.model_type', 'like', "%{$search}%")
-                  ->orWhere('users.name', 'like', "%{$search}%")
-                  ->orWhere('users.email', 'like', "%{$search}%")
-                  ->orWhere('audit_logs.ip_address', 'like', "%{$search}%")
-                  ->orWhere('audit_logs.url', 'like', "%{$search}%");
+                    ->orWhere('audit_logs.model_type', 'like', "%{$search}%")
+                    ->orWhere('users.name', 'like', "%{$search}%")
+                    ->orWhere('users.email', 'like', "%{$search}%")
+                    ->orWhere('audit_logs.ip_address', 'like', "%{$search}%")
+                    ->orWhere('audit_logs.url', 'like', "%{$search}%");
             });
         }
 
@@ -84,19 +84,19 @@ class AuditController extends Controller
             ->leftJoin('users', 'audit_logs.user_id', '=', 'users.id')
             ->orderBy('audit_logs.created_at', 'desc');
 
-        if (!empty($filters['user_id'])) {
+        if (! empty($filters['user_id'])) {
             $query->where('audit_logs.user_id', $filters['user_id']);
         }
-        if (!empty($filters['action'])) {
-            $query->where('audit_logs.action', 'like', '%' . $filters['action'] . '%');
+        if (! empty($filters['action'])) {
+            $query->where('audit_logs.action', 'like', '%'.$filters['action'].'%');
         }
-        if (!empty($filters['model_type'])) {
-            $query->where('audit_logs.model_type', 'like', '%' . $filters['model_type'] . '%');
+        if (! empty($filters['model_type'])) {
+            $query->where('audit_logs.model_type', 'like', '%'.$filters['model_type'].'%');
         }
-        if (!empty($filters['start_date'])) {
+        if (! empty($filters['start_date'])) {
             $query->whereDate('audit_logs.created_at', '>=', $filters['start_date']);
         }
-        if (!empty($filters['end_date'])) {
+        if (! empty($filters['end_date'])) {
             $query->whereDate('audit_logs.created_at', '<=', $filters['end_date']);
         }
 
@@ -119,7 +119,7 @@ class AuditController extends Controller
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="audit-log-' . now()->format('Y-m-d-H-i-s') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="audit-log-'.now()->format('Y-m-d-H-i-s').'.csv"',
         ];
 
         $callback = function () use ($logs) {

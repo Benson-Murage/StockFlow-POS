@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Traits\Userstamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\Userstamps;
 
 class Contact extends Model
 {
@@ -21,9 +21,8 @@ class Contact extends Model
         'balance',
         'loyalty_points',
         'type',   // Type of contact: customer or vendor
-        'whatsapp'
+        'whatsapp',
     ];
-
 
     // $customers = Contact::customers()->get();
     public function scopeCustomers($query)
@@ -54,10 +53,11 @@ class Contact extends Model
                 'incremented_amount' => $amount,
                 'new_balance' => $this->balance,
             ])
-            ->log('Increased balance from ' . $previousBalance . ' to ' . $this->balance);
+            ->log('Increased balance from '.$previousBalance.' to '.$this->balance);
     }
 
-    public function quotations() {
+    public function quotations()
+    {
         return $this->hasMany(Quotation::class);
     }
 

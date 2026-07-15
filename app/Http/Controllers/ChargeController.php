@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Charge;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ChargeController extends Controller
@@ -51,7 +51,7 @@ class ChargeController extends Controller
     public function update(Request $request, Charge $charge)
     {
         $validated = $request->validate([
-            'name' => 'required|string|unique:charges,name,' . $charge->id,
+            'name' => 'required|string|unique:charges,name,'.$charge->id,
             'charge_type' => 'required|string',
             'rate_value' => 'required|numeric|min:0',
             'rate_type' => 'required|in:percentage,fixed',

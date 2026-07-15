@@ -2,13 +2,13 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use App\Models\User;
 
 class LoginRequest extends FormRequest
 {
@@ -68,7 +68,7 @@ class LoginRequest extends FormRequest
 
         // If user exists, check active status before authentication
         if ($user) {
-            if (!$user->is_active) {
+            if (! $user->is_active) {
                 throw ValidationException::withMessages([
                     'email' => 'Your account is inactive. Please contact support.',
                 ]);
@@ -78,6 +78,7 @@ class LoginRequest extends FormRequest
             if (Auth::attempt(['email' => $user->email, 'password' => $this->input('password')], $this->boolean('remember'))) {
                 session(['store_id' => $user->store_id]);
                 RateLimiter::clear($this->throttleKey());
+
                 return;
             }
         }
@@ -118,6 +119,6 @@ class LoginRequest extends FormRequest
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')) . '|' . $this->ip());
+        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
     }
 }

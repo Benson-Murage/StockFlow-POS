@@ -4,17 +4,18 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Laravel\Sanctum\HasApiTokens;
 use Rappasoft\LaravelAuthenticationLog\Traits\AuthenticationLoggable;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, AuthenticationLoggable, HasRoles;
+    use AuthenticationLoggable, HasApiTokens, HasFactory, HasRoles, Notifiable;
     use SoftDeletes;
+
     /**
      * The attributes that are mass assignable.
      *
@@ -54,6 +55,7 @@ class User extends Authenticatable
     }
 
     const ROLE_ADMIN = 'admin';
+
     const ROLE_USER = 'user';
 
     /**
@@ -62,5 +64,29 @@ class User extends Authenticatable
     public function store()
     {
         return $this->belongsTo(Store::class, 'store_id');
+    }
+
+    /**
+     * Get sales created by this user
+     */
+    public function createdSales()
+    {
+        return $this->hasMany(Sale::class, 'created_by');
+    }
+
+    /**
+     * Get purchase transactions created by this user
+     */
+    public function createdPurchaseTransactions()
+    {
+        return $this->hasMany(PurchaseTransaction::class, 'created_by');
+    }
+
+    /**
+     * Get cash logs created by this user
+     */
+    public function cashLogs()
+    {
+        return $this->hasMany(CashLog::class, 'created_by');
     }
 }

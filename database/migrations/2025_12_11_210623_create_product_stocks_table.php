@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('product_stocks')) {
+        if (! Schema::hasTable('product_stocks')) {
             Schema::create('product_stocks', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('store_id');
@@ -22,7 +22,7 @@ return new class extends Migration
                 $table->unsignedBigInteger('updated_by')->nullable();
                 $table->timestamps();
                 $table->softDeletes();
-                
+
                 // Foreign keys
                 if (Schema::hasTable('stores')) {
                     $table->foreign('store_id')->references('id')->on('stores')->onDelete('cascade');

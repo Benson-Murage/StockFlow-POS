@@ -54,5 +54,3 @@ return new class extends Migration
         Schema::dropIfExists('quantity_adjustments');
     }
 };
-
-

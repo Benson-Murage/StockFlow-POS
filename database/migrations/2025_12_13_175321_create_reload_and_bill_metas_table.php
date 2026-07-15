@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('reload_and_bill_metas')) {
+        if (! Schema::hasTable('reload_and_bill_metas')) {
             Schema::create('reload_and_bill_metas', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('sale_item_id')->nullable();

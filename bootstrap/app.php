@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+            \App\Http\Middleware\SecurityHeadersMiddleware::class,
         ]);
 
         // Register middleware aliases
@@ -23,6 +24,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'superadmin' => \App\Http\Middleware\IsSuperAdmin::class,
             'permission' => \App\Http\Middleware\PermissionMiddleware::class,
             'cors' => \App\Http\Middleware\Cors::class,
+            'security.headers' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
+            'refresh.token' => \App\Http\Middleware\RefreshTokenMiddleware::class,
+        ]);
+
+        // Apply automatic token refresh to all API routes.
+        $middleware->appendToGroup('api', [
+            \App\Http\Middleware\RefreshTokenMiddleware::class,
         ]);
 
         // Exclude API routes from CSRF (offline-first sync)

@@ -15,12 +15,7 @@ return [
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
-    ))),
+    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', 'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1')),
 
     /*
     |--------------------------------------------------------------------------
@@ -47,7 +42,20 @@ return [
     |
     */
 
-    'expiration' => env('SANCTUM_EXPIRATION', 43200), // 30 days in minutes
+    'expiration' => env('SANCTUM_EXPIRATION', 480), // 8 hours in minutes
+
+    /*
+    |--------------------------------------------------------------------------
+    | Token Refresh Threshold (minutes)
+    |--------------------------------------------------------------------------
+    |
+    | When the automatic refresh middleware is enabled, a token will be
+    | considered "expiring soon" once it has less than this many minutes of
+    | life remaining, triggering a silent token rotation.
+    |
+    */
+
+    'refresh_threshold' => env('SANCTUM_REFRESH_THRESHOLD', 30),
 
     /*
     |--------------------------------------------------------------------------

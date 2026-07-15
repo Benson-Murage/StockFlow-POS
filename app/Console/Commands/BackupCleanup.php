@@ -8,12 +8,13 @@ use Illuminate\Support\Facades\File;
 class BackupCleanup extends Command
 {
     protected $signature = 'backup:cleanup';
+
     protected $description = 'Remove backup files older than 30 days';
 
     public function handle(): void
     {
         $backupDir = storage_path('app/backups');
-        if (!File::exists($backupDir)) {
+        if (! File::exists($backupDir)) {
             return;
         }
 
@@ -23,7 +24,7 @@ class BackupCleanup extends Command
         foreach ($files as $file) {
             if ($file->getMTime() < $cutoff->timestamp) {
                 File::delete($file->getPathname());
-                $this->info('Deleted old backup: ' . $file->getFilename());
+                $this->info('Deleted old backup: '.$file->getFilename());
             }
         }
 

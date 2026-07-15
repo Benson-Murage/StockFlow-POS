@@ -3,27 +3,26 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Storage;
-use ZipArchive;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
+use ZipArchive;
 
 class UpgradeController extends Controller
 {
     public function showUploadForm()
     {
-        return Inertia::render('Update/Update',[
-            'pageLabel'=>'Update',
+        return Inertia::render('Update/Update', [
+            'pageLabel' => 'Update',
         ]);
     }
 
     public function showUploadFormV2()
     {
-        return Inertia::render('Update/UpdateV2',[
-            'pageLabel'=>'Update V2',
+        return Inertia::render('Update/UpdateV2', [
+            'pageLabel' => 'Update V2',
         ]);
     }
 
@@ -44,7 +43,7 @@ class UpgradeController extends Controller
             // Get all table names using SHOW TABLES (works on shared hosting)
             $tableNames = DB::select('SHOW TABLES');
             $database = DB::connection()->getDatabaseName();
-            $tableKey = 'Tables_in_' . $database;
+            $tableKey = 'Tables_in_'.$database;
 
             $tables = [];
             foreach ($tableNames as $table) {
@@ -54,50 +53,52 @@ class UpgradeController extends Controller
                     // Get table info using SHOW TABLE STATUS (more reliable for shared hosting)
                     $status = DB::select('SHOW TABLE STATUS WHERE Name = ?', [$tableName]);
 
-                    if (!empty($status)) {
+                    if (! empty($status)) {
                         $info = $status[0];
 
                         // Get column information using SHOW COLUMNS
                         // Use backtick escaping without DB::raw() to avoid Expression conversion error
-                        $columnQuery = "SHOW COLUMNS FROM `" . str_replace('`', '``', $tableName) . "`";
+                        $columnQuery = 'SHOW COLUMNS FROM `'.str_replace('`', '``', $tableName).'`';
                         $columns = DB::select($columnQuery);
 
                         // Format column details
-                        $columnDetails = array_map(function($col) {
+                        $columnDetails = array_map(function ($col) {
                             return [
                                 'name' => $col->Field,
                                 'type' => $col->Type,
                                 'null' => $col->Null === 'YES' ? true : false,
                                 'key' => $col->Key ?? '',
                                 'default' => $col->Default,
-                                'extra' => $col->Extra ?? ''
+                                'extra' => $col->Extra ?? '',
                             ];
                         }, $columns);
 
                         $tables[] = [
                             'name' => $tableName,
-                            'rows' => isset($info->Rows) ? (int)$info->Rows : 0,
+                            'rows' => isset($info->Rows) ? (int) $info->Rows : 0,
                             'columns' => count($columns),
                             'columnDetails' => $columnDetails,
                             'collation' => isset($info->Collation) ? $info->Collation : 'N/A',
-                            'engine' => isset($info->Engine) ? $info->Engine : 'N/A'
+                            'engine' => isset($info->Engine) ? $info->Engine : 'N/A',
                         ];
                     }
                 } catch (\Exception $tableError) {
                     // Skip tables that can't be accessed
-                    Log::warning("Could not read table info for: {$tableName} - " . $tableError->getMessage());
+                    Log::warning("Could not read table info for: {$tableName} - ".$tableError->getMessage());
+
                     continue;
                 }
             }
 
             // Sort by table name
-            usort($tables, function($a, $b) {
+            usort($tables, function ($a, $b) {
                 return strcmp($a['name'], $b['name']);
             });
 
             return response()->json(['tables' => $tables]);
         } catch (\Exception $e) {
-            Log::error('Failed to get database tables: ' . $e->getMessage());
+            Log::error('Failed to get database tables: '.$e->getMessage());
+
             return response()->json(['error' => 'Failed to load database tables. Ensure you have proper database permissions.'], 500);
         }
     }
@@ -119,7 +120,7 @@ class UpgradeController extends Controller
                     $fileSystemMigrations[$name] = [
                         'name' => $name,
                         'file' => $file->getFilename(),
-                        'status' => 'pending'
+                        'status' => 'pending',
                     ];
                 }
             }
@@ -138,7 +139,7 @@ class UpgradeController extends Controller
                     $executedMigrations[$migration->migration] = [
                         'name' => $migration->migration,
                         'batch' => $migration->batch,
-                        'status' => 'executed'
+                        'status' => 'executed',
                     ];
                 }
             }
@@ -158,11 +159,11 @@ class UpgradeController extends Controller
 
             // Add pending migrations (in filesystem but not executed)
             foreach ($fileSystemMigrations as $name => $migrationData) {
-                if (!isset($allMigrations[$name])) {
+                if (! isset($allMigrations[$name])) {
                     $allMigrations[$name] = [
                         'name' => $name,
                         'status' => 'pending',
-                        'inFileSystem' => true
+                        'inFileSystem' => true,
                     ];
                 }
             }
@@ -176,11 +177,12 @@ class UpgradeController extends Controller
                     'total' => count($allMigrations),
                     'executed' => count($executedMigrations),
                     'pending' => count($fileSystemMigrations) - count($executedMigrations),
-                    'missing' => count(array_filter($allMigrations, fn($m) => !$m['inFileSystem']))
-                ]
+                    'missing' => count(array_filter($allMigrations, fn ($m) => ! $m['inFileSystem'])),
+                ],
             ]);
         } catch (\Exception $e) {
-            Log::error('Failed to get migration status: ' . $e->getMessage());
+            Log::error('Failed to get migration status: '.$e->getMessage());
+
             return response()->json(['migrations' => [], 'summary' => []], 200);
         }
     }
@@ -196,13 +198,14 @@ class UpgradeController extends Controller
 
             return response()->json([
                 'message' => 'Migrations executed successfully',
-                'output' => $output
+                'output' => $output,
             ]);
         } catch (\Exception $e) {
-            Log::error('Migration execution failed: ' . $e->getMessage());
+            Log::error('Migration execution failed: '.$e->getMessage());
+
             return response()->json([
                 'message' => 'Migration execution failed',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -218,13 +221,14 @@ class UpgradeController extends Controller
 
             return response()->json([
                 'message' => 'Seeders executed successfully',
-                'output' => $output
+                'output' => $output,
             ]);
         } catch (\Exception $e) {
-            Log::error('Seeder execution failed: ' . $e->getMessage());
+            Log::error('Seeder execution failed: '.$e->getMessage());
+
             return response()->json([
                 'message' => 'Seeder execution failed',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -243,11 +247,11 @@ class UpgradeController extends Controller
 
             // Create backups directory if not exists
             $backupDir = storage_path('app/backups');
-            if (!File::exists($backupDir)) {
+            if (! File::exists($backupDir)) {
                 File::makeDirectory($backupDir, 0755, true);
             }
 
-            $backupPath = $backupDir . '/db_' . date('Y-m-d_His') . '.sql';
+            $backupPath = $backupDir.'/db_'.date('Y-m-d_His').'.sql';
 
             // Build mysqldump command with proper escaping for shared hosting
             $command = sprintf(
@@ -266,22 +270,23 @@ class UpgradeController extends Controller
 
             if ($returnCode !== 0) {
                 $errorMsg = implode("\n", $output);
-                Log::error('Database backup command failed: ' . $errorMsg);
-                throw new \Exception('Database backup failed: ' . $errorMsg);
+                Log::error('Database backup command failed: '.$errorMsg);
+                throw new \Exception('Database backup failed: '.$errorMsg);
             }
 
             // Verify backup file was created and is not empty
-            if (!File::exists($backupPath) || File::size($backupPath) === 0) {
+            if (! File::exists($backupPath) || File::size($backupPath) === 0) {
                 throw new \Exception('Backup file was not created or is empty');
             }
 
             // Download and delete after send
             return response()->download($backupPath)->deleteFileAfterSend(true);
         } catch (\Exception $e) {
-            Log::error('Database backup failed: ' . $e->getMessage());
+            Log::error('Database backup failed: '.$e->getMessage());
+
             return response()->json([
                 'message' => 'Database backup failed',
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ], 500);
         }
     }
@@ -296,15 +301,15 @@ class UpgradeController extends Controller
         // Handle the uploaded ZIP file
         $zipFile = $request->file('zip_file');
         $temporaryPath = storage_path('app/tmp_zip');
-        $extractPath = $temporaryPath . '/extracted';
+        $extractPath = $temporaryPath.'/extracted';
 
         // Create the temporary directories for extraction
-        if (!File::exists($temporaryPath)) {
+        if (! File::exists($temporaryPath)) {
             File::makeDirectory($temporaryPath, 0755, true);
         }
 
         // Move the uploaded ZIP file to the temporary location
-        $zipFilePath = $temporaryPath . '/uploaded.zip';
+        $zipFilePath = $temporaryPath.'/uploaded.zip';
         $zipFile->move($temporaryPath, 'uploaded.zip');
 
         // Initialize ZIP extraction
@@ -315,9 +320,9 @@ class UpgradeController extends Controller
             $zip->close();
 
             // Define the root folders that can be replaced (without removing the folders themselves)
-            $rootFolders = ['app', 'routes', 'resources', 'config','public','vendor','bootstrap','lang','database'];
+            $rootFolders = ['app', 'routes', 'resources', 'config', 'public', 'vendor', 'bootstrap', 'lang', 'database'];
             foreach ($rootFolders as $folder) {
-                $source = $extractPath . '/' . $folder;
+                $source = $extractPath.'/'.$folder;
                 $destination = base_path($folder);
 
                 // If the source folder exists, extract the contents directly into the destination folder
@@ -329,8 +334,8 @@ class UpgradeController extends Controller
 
             // Handle the build folder within the public directory (replace only if build exists in the ZIP)
             $existingBuildPath = public_path('build');
-            $newBuildPath = $extractPath . '/build';
-            
+            $newBuildPath = $extractPath.'/build';
+
             // Check if the 'build' folder exists in the ZIP file
             if (File::exists($newBuildPath)) {
                 // Delete the existing build folder before replacing it
@@ -343,25 +348,26 @@ class UpgradeController extends Controller
             }
 
             // ** Handling the SQL file within the ZIP**
-        $sqlFilePath = $extractPath . '/database.sql'; // Path to the SQL file in the extracted folder
-        
-        if (File::exists($sqlFilePath)) {
-            try {
-                // Read the SQL file contents
-                $sql = File::get($sqlFilePath);
-                
-                // Execute SQL commands
-                DB::unprepared($sql);  // Executes raw SQL directly
-                
-                // Optionally, log success or handle errors
-                Log::info('SQL file executed successfully.');
-            } catch (\Exception $e) {
-                // Handle any exceptions
-                Log::error('Failed to execute the SQL file: ' . $e->getMessage());
-                File::deleteDirectory($temporaryPath);
-                return response()->json(['error' => 'Failed to execute the SQL file. Check the logs for more information.'], 500);
+            $sqlFilePath = $extractPath.'/database.sql'; // Path to the SQL file in the extracted folder
+
+            if (File::exists($sqlFilePath)) {
+                try {
+                    // Read the SQL file contents
+                    $sql = File::get($sqlFilePath);
+
+                    // Execute SQL commands
+                    DB::unprepared($sql);  // Executes raw SQL directly
+
+                    // Optionally, log success or handle errors
+                    Log::info('SQL file executed successfully.');
+                } catch (\Exception $e) {
+                    // Handle any exceptions
+                    Log::error('Failed to execute the SQL file: '.$e->getMessage());
+                    File::deleteDirectory($temporaryPath);
+
+                    return response()->json(['error' => 'Failed to execute the SQL file. Check the logs for more information.'], 500);
+                }
             }
-        }
 
             // Clean up temporary files
             File::deleteDirectory($temporaryPath);
@@ -408,13 +414,13 @@ class UpgradeController extends Controller
 
         $zipFile = $request->file('zip_file');
         $temporaryPath = storage_path('app/tmp_upgrade_v2');
-        $extractPath = $temporaryPath . '/extracted';
-        $backupPath = storage_path('app/backups/' . date('Y-m-d_His'));
+        $extractPath = $temporaryPath.'/extracted';
+        $backupPath = storage_path('app/backups/'.date('Y-m-d_His'));
 
         try {
             // Pre-flight checks
             $preflightCheck = $this->performPreflightChecks();
-            if (!$preflightCheck['success']) {
+            if (! $preflightCheck['success']) {
                 return response()->json(['error' => $preflightCheck['message']], 500);
             }
 
@@ -422,15 +428,15 @@ class UpgradeController extends Controller
             $this->enableMaintenanceMode();
 
             // Create temporary and backup directories
-            if (!File::exists($temporaryPath)) {
+            if (! File::exists($temporaryPath)) {
                 File::makeDirectory($temporaryPath, 0755, true);
             }
-            if (!File::exists($backupPath)) {
+            if (! File::exists($backupPath)) {
                 File::makeDirectory($backupPath, 0755, true);
             }
 
             // Move uploaded ZIP to temporary location
-            $zipFilePath = $temporaryPath . '/uploaded.zip';
+            $zipFilePath = $temporaryPath.'/uploaded.zip';
             $zipFile->move($temporaryPath, 'uploaded.zip');
 
             // Extract ZIP
@@ -444,7 +450,7 @@ class UpgradeController extends Controller
 
             // Validate folder structure
             $folderValidation = $this->validateFolderStructure($extractPath);
-            if (!$folderValidation['success']) {
+            if (! $folderValidation['success']) {
                 throw new \Exception($folderValidation['message']);
             }
 
@@ -460,10 +466,10 @@ class UpgradeController extends Controller
             // Run migrations (database folder already copied by copyFoldersToProduction)
             try {
                 Artisan::call('migrate', ['--force' => true]);
-                Log::info('Migrations executed successfully: ' . Artisan::output());
+                Log::info('Migrations executed successfully: '.Artisan::output());
             } catch (\Exception $e) {
-                Log::error('Migration failed: ' . $e->getMessage());
-                throw new \Exception('Migration execution failed: ' . $e->getMessage());
+                Log::error('Migration failed: '.$e->getMessage());
+                throw new \Exception('Migration execution failed: '.$e->getMessage());
             }
 
             // Clear caches
@@ -476,13 +482,14 @@ class UpgradeController extends Controller
             $this->disableMaintenanceMode();
 
             Log::info('V2 upgrade completed successfully');
+
             return response()->json([
                 'success' => 'Application upgraded successfully using V2 process.',
-                'migrations_output' => Artisan::output()
+                'migrations_output' => Artisan::output(),
             ], 200);
 
         } catch (\Exception $e) {
-            Log::error('V2 Upgrade failed: ' . $e->getMessage());
+            Log::error('V2 Upgrade failed: '.$e->getMessage());
 
             // Attempt rollback
             if (File::exists($backupPath)) {
@@ -497,8 +504,8 @@ class UpgradeController extends Controller
             $this->disableMaintenanceMode();
 
             return response()->json([
-                'error' => 'Upgrade failed: ' . $e->getMessage(),
-                'details' => $e->getTraceAsString()
+                'error' => 'Upgrade failed: '.$e->getMessage(),
+                'details' => $e->getTraceAsString(),
             ], 500);
         }
     }
@@ -513,7 +520,7 @@ class UpgradeController extends Controller
         if ($freeSpace < 100 * 1024 * 1024) {
             return [
                 'success' => false,
-                'message' => 'Insufficient disk space. At least 100MB required.'
+                'message' => 'Insufficient disk space. At least 100MB required.',
             ];
         }
 
@@ -521,10 +528,10 @@ class UpgradeController extends Controller
         $criticalFolders = ['app', 'bootstrap', 'config', 'database', 'public', 'resources', 'routes', 'storage'];
         foreach ($criticalFolders as $folder) {
             $path = base_path($folder);
-            if (!is_writable($path)) {
+            if (! is_writable($path)) {
                 return [
                     'success' => false,
-                    'message' => "Write permission denied on folder: {$folder}"
+                    'message' => "Write permission denied on folder: {$folder}",
                 ];
             }
         }
@@ -535,7 +542,7 @@ class UpgradeController extends Controller
         } catch (\Exception $e) {
             return [
                 'success' => false,
-                'message' => 'Database connection failed: ' . $e->getMessage()
+                'message' => 'Database connection failed: '.$e->getMessage(),
             ];
         }
 
@@ -557,16 +564,16 @@ class UpgradeController extends Controller
 
         // Check required folders
         foreach ($requiredFolders as $folder) {
-            if (!File::exists($extractPath . '/' . $folder)) {
+            if (! File::exists($extractPath.'/'.$folder)) {
                 $missingFolders[] = $folder;
             }
         }
 
         // If any required folder is missing, fail the update
-        if (!empty($missingFolders)) {
+        if (! empty($missingFolders)) {
             return [
                 'success' => false,
-                'message' => 'Update package is incomplete. Missing required folders: ' . implode(', ', $missingFolders)
+                'message' => 'Update package is incomplete. Missing required folders: '.implode(', ', $missingFolders),
             ];
         }
 
@@ -586,7 +593,7 @@ class UpgradeController extends Controller
 
         // Copy all required folders
         foreach ($requiredFolders as $folder) {
-            $source = $extractPath . '/' . $folder;
+            $source = $extractPath.'/'.$folder;
             $destination = base_path($folder);
 
             if (File::exists($source)) {
@@ -597,7 +604,7 @@ class UpgradeController extends Controller
 
         // Copy optional folders if they exist in the update package
         foreach ($optionalFolders as $folder) {
-            $source = $extractPath . '/' . $folder;
+            $source = $extractPath.'/'.$folder;
             $destination = base_path($folder);
 
             if (File::exists($source)) {
@@ -606,9 +613,9 @@ class UpgradeController extends Controller
                     // Copy contents of public folder
                     $publicFiles = File::files($source);
                     foreach ($publicFiles as $file) {
-                        File::copy($file->getPathname(), $destination . '/' . $file->getFilename());
+                        File::copy($file->getPathname(), $destination.'/'.$file->getFilename());
                     }
-                    Log::info("Copied public folder contents");
+                    Log::info('Copied public folder contents');
                 } else {
                     // For other optional folders (like vendor), copy entire directory
                     File::copyDirectory($source, $destination);
@@ -624,7 +631,7 @@ class UpgradeController extends Controller
     private function handleBuildFolder($extractPath)
     {
         $existingBuildPath = public_path('build');
-        $newBuildPath = $extractPath . '/public/build';
+        $newBuildPath = $extractPath.'/public/build';
 
         // If new build folder exists in update package
         if (File::exists($newBuildPath)) {
@@ -655,12 +662,12 @@ class UpgradeController extends Controller
             'resources',
             'config',
             'database',
-            'public'
+            'public',
         ];
 
         foreach ($foldersToBackup as $folder) {
             $source = base_path($folder);
-            $destination = $backupPath . '/' . $folder;
+            $destination = $backupPath.'/'.$folder;
 
             if (File::exists($source)) {
                 File::copyDirectory($source, $destination);
@@ -671,8 +678,8 @@ class UpgradeController extends Controller
         // Also backup build folder if it exists
         $buildSource = public_path('build');
         if (File::exists($buildSource)) {
-            File::copyDirectory($buildSource, $backupPath . '/build');
-            Log::info("Backed up: public/build");
+            File::copyDirectory($buildSource, $backupPath.'/build');
+            Log::info('Backed up: public/build');
         }
     }
 
@@ -690,11 +697,11 @@ class UpgradeController extends Controller
                 'resources',
                 'config',
                 'database',
-                'public'
+                'public',
             ];
 
             foreach ($foldersToRestore as $folder) {
-                $source = $backupPath . '/' . $folder;
+                $source = $backupPath.'/'.$folder;
                 $destination = base_path($folder);
 
                 if (File::exists($source)) {
@@ -710,19 +717,19 @@ class UpgradeController extends Controller
             }
 
             // Restore build folder if backed up
-            $buildBackup = $backupPath . '/build';
+            $buildBackup = $backupPath.'/build';
             $buildDest = public_path('build');
             if (File::exists($buildBackup)) {
                 if (File::exists($buildDest)) {
                     File::deleteDirectory($buildDest);
                 }
                 File::copyDirectory($buildBackup, $buildDest);
-                Log::info("Restored from backup: public/build");
+                Log::info('Restored from backup: public/build');
             }
 
             Log::info('Rollback completed successfully');
         } catch (\Exception $e) {
-            Log::error('Rollback failed: ' . $e->getMessage());
+            Log::error('Rollback failed: '.$e->getMessage());
         }
     }
 
@@ -740,7 +747,7 @@ class UpgradeController extends Controller
             Artisan::call('optimize:clear');
             Log::info('Application caches cleared');
         } catch (\Exception $e) {
-            Log::warning('Failed to clear some caches: ' . $e->getMessage());
+            Log::warning('Failed to clear some caches: '.$e->getMessage());
         }
     }
 
@@ -752,11 +759,11 @@ class UpgradeController extends Controller
         try {
             Artisan::call('down', [
                 '--render' => 'errors::503',
-                '--retry' => 60
+                '--retry' => 60,
             ]);
             Log::info('Maintenance mode enabled');
         } catch (\Exception $e) {
-            Log::warning('Failed to enable maintenance mode: ' . $e->getMessage());
+            Log::warning('Failed to enable maintenance mode: '.$e->getMessage());
         }
     }
 
@@ -769,7 +776,7 @@ class UpgradeController extends Controller
             Artisan::call('up');
             Log::info('Maintenance mode disabled');
         } catch (\Exception $e) {
-            Log::warning('Failed to disable maintenance mode: ' . $e->getMessage());
+            Log::warning('Failed to disable maintenance mode: '.$e->getMessage());
         }
     }
 

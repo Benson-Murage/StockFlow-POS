@@ -13,17 +13,17 @@ $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $consumerKey = config('mpesa.consumer_key');
 $consumerSecret = config('mpesa.consumer_secret');
 $environment = config('mpesa.environment', 'sandbox');
-$baseUrl = $environment === 'production' 
-    ? 'https://api.safaricom.co.ke' 
+$baseUrl = $environment === 'production'
+    ? 'https://api.safaricom.co.ke'
     : 'https://sandbox.safaricom.co.ke';
 
 echo "=== MPesa OAuth Test ===\n";
 echo "Environment: {$environment}\n";
 echo "Base URL: {$baseUrl}\n";
-echo "Consumer Key: " . substr($consumerKey, 0, 20) . "...\n";
-echo "Consumer Secret: " . substr($consumerSecret, 0, 20) . "...\n\n";
+echo 'Consumer Key: '.substr($consumerKey, 0, 20)."...\n";
+echo 'Consumer Secret: '.substr($consumerSecret, 0, 20)."...\n\n";
 
-$oauthUrl = $baseUrl . '/oauth/v1/generate?grant_type=client_credentials';
+$oauthUrl = $baseUrl.'/oauth/v1/generate?grant_type=client_credentials';
 
 echo "Testing OAuth endpoint: {$oauthUrl}\n\n";
 
@@ -35,16 +35,16 @@ try {
         ])
         ->withBasicAuth($consumerKey, $consumerSecret)
         ->get($oauthUrl);
-    
-    echo "Status Code: " . $response->status() . "\n";
+
+    echo 'Status Code: '.$response->status()."\n";
     echo "Response Body:\n";
-    echo $response->body() . "\n\n";
-    
+    echo $response->body()."\n\n";
+
     if ($response->successful()) {
         $data = $response->json();
         if (isset($data['access_token'])) {
             echo "✅ SUCCESS! Access token obtained.\n";
-            echo "Token (first 20 chars): " . substr($data['access_token'], 0, 20) . "...\n";
+            echo 'Token (first 20 chars): '.substr($data['access_token'], 0, 20)."...\n";
         } else {
             echo "❌ ERROR: No access_token in response\n";
             print_r($data);
@@ -58,7 +58,6 @@ try {
         }
     }
 } catch (\Exception $e) {
-    echo "❌ EXCEPTION: " . $e->getMessage() . "\n";
-    echo "Exception Type: " . get_class($e) . "\n";
+    echo '❌ EXCEPTION: '.$e->getMessage()."\n";
+    echo 'Exception Type: '.get_class($e)."\n";
 }
-

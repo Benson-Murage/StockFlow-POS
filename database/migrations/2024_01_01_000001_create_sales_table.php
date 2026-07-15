@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('sales')) {
+        if (! Schema::hasTable('sales')) {
             Schema::create('sales', function (Blueprint $table) {
                 $table->id();
                 $table->string('invoice_number')->nullable()->index();
@@ -53,4 +53,3 @@ return new class extends Migration
         Schema::dropIfExists('sales');
     }
 };
-

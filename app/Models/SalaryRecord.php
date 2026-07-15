@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Traits\Userstamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\Userstamps;
 
 class SalaryRecord extends Model
 {
@@ -24,7 +24,7 @@ class SalaryRecord extends Model
         'salary_from',
         'created_by',
         'store_id',
-        'remarks',   
+        'remarks',
         'adjusts_balance',
     ];
 
@@ -33,14 +33,16 @@ class SalaryRecord extends Model
         if ($storeId !== 'All' && $storeId !== 0) {
             return $query->where('store_id', $storeId);
         }
+
         return $query;
     }
 
     public function scopeDateFilter($query, $startDate, $endDate)
     {
-        if (!empty($startDate) && !empty($endDate)) {
+        if (! empty($startDate) && ! empty($endDate)) {
             return $query->whereBetween('salary_date', [$startDate, $endDate]);
         }
+
         return $query;
     }
 

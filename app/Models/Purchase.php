@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Traits\Userstamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\Userstamps;
 
 class Purchase extends Model
 {
@@ -17,7 +17,7 @@ class Purchase extends Model
         'store_id',
         'contact_id',
         'purchase_date',
-        'total_amount', //Net total (total after discount)
+        'total_amount', // Net total (total after discount)
         'discount',
         'amount_paid',
         'payment_status',

@@ -20,7 +20,7 @@ class DevDatabaseController extends Controller
             $skip = (int) $request->query('skip', 0);
             $where = $request->query('where', []);
 
-            if (!$table) {
+            if (! $table) {
                 return response()->json(['error' => 'Table name required'], 400);
             }
 
@@ -35,17 +35,19 @@ class DevDatabaseController extends Controller
             if ($action === 'read') {
                 $total = $query->count();
                 $records = $query->skip($skip)->take($limit)->get();
+
                 return response()->json([
                     'table' => $table,
                     'total' => $total,
                     'limit' => $limit,
                     'skip' => $skip,
-                    'data' => $records
+                    'data' => $records,
                 ]);
             }
 
             if ($action === 'columns') {
-                $columns = DB::select('DESCRIBE ' . $table);
+                $columns = DB::select('DESCRIBE '.$table);
+
                 return response()->json(['columns' => $columns]);
             }
 

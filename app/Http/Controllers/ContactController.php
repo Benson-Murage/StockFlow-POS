@@ -2,31 +2,30 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Contact;
 use App\Models\Store;
 use Illuminate\Database\Eloquent\Builder;
-
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class ContactController extends Controller
 {
-
-    public function getContacts($type, $filters){
+    public function getContacts($type, $filters)
+    {
         // Fetch data from the Collection model
-        $query = Contact::select('id', 'name','phone','email','address', 'balance','created_at','type', 'whatsapp')->where('id','!=','1');
-        
-        if (!empty($filters['search_query'])) {
+        $query = Contact::select('id', 'name', 'phone', 'email', 'address', 'balance', 'created_at', 'type', 'whatsapp')->where('id', '!=', '1');
+
+        if (! empty($filters['search_query'])) {
             $searchTerm = $filters['search_query'];
-            
+
             $query->where(function (Builder $query) use ($searchTerm) {
                 $query->where('name', 'LIKE', '%'.$searchTerm.'%')
-                      ->orWhere('phone', 'LIKE', '%'.$searchTerm.'%')
-                      ->orWhere('email', 'LIKE', '%'.$searchTerm.'%')
-                      ->orWhere('address', 'LIKE', '%'.$searchTerm.'%');
+                    ->orWhere('phone', 'LIKE', '%'.$searchTerm.'%')
+                    ->orWhere('email', 'LIKE', '%'.$searchTerm.'%')
+                    ->orWhere('address', 'LIKE', '%'.$searchTerm.'%');
             });
         }
-        
+
         // Apply the scope based on the type
         if ($type === 'customer') {
             $query->customers();
@@ -36,6 +35,7 @@ class ContactController extends Controller
         $perPage = $filters['per_page'] ?? 100;
         $results = $query->paginate($perPage);
         $results->appends($filters);
+
         return $results;
     }
 
@@ -46,12 +46,13 @@ class ContactController extends Controller
         $contacts = $this->getContacts($type, $filters);
 
         $stores = Store::select('id', 'name')->get();
+
         // Render the Inertia view with the collections data
         return Inertia::render('Contact/Contact', [
             'contacts' => $contacts,
-            'stores'=>$stores,
-            'type' =>$type,
-            'pageLabel'=>$type.'s',
+            'stores' => $stores,
+            'type' => $type,
+            'pageLabel' => $type.'s',
         ]);
     }
 
@@ -74,7 +75,7 @@ class ContactController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Contact created successfully',
-            'data' => $contact
+            'data' => $contact,
         ], 201);
     }
 
@@ -97,7 +98,7 @@ class ContactController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Contact updated successfully',
-            'data' => $contact
+            'data' => $contact,
         ], 200);
     }
 }

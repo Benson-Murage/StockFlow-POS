@@ -2,17 +2,17 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Hash;
-use App\Models\User;
-use App\Models\Store;
 use App\Models\Contact;
 use App\Models\Setting;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
+use App\Models\Store;
+use App\Models\User;
 use Exception;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class InstallerService
 {
@@ -29,7 +29,7 @@ class InstallerService
         $requiredPhpVersion = $requirements['php_version'];
         $results['php'] = [
             'name' => 'PHP Version',
-            'required' => '>= ' . $requiredPhpVersion,
+            'required' => '>= '.$requiredPhpVersion,
             'current' => $currentPhpVersion,
             'status' => version_compare($currentPhpVersion, $requiredPhpVersion, '>='),
         ];
@@ -66,18 +66,18 @@ class InstallerService
 
             if ($driver === 'sqlite') {
                 $dbPath = $credentials['database'] ?? database_path('database.sqlite');
-                
+
                 // Create SQLite file if it doesn't exist
-                if (!File::exists($dbPath)) {
+                if (! File::exists($dbPath)) {
                     $directory = dirname($dbPath);
-                    if (!File::exists($directory)) {
+                    if (! File::exists($directory)) {
                         File::makeDirectory($directory, 0755, true);
                     }
                     File::put($dbPath, '');
                 }
 
                 // Test SQLite connection
-                $pdo = new \PDO("sqlite:" . $dbPath);
+                $pdo = new \PDO('sqlite:'.$dbPath);
                 $pdo->exec('SELECT 1');
 
                 return [
@@ -98,7 +98,7 @@ class InstallerService
             $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 
             // Check if InnoDB storage engine is available
-            $stmt = $pdo->query("SHOW ENGINES");
+            $stmt = $pdo->query('SHOW ENGINES');
             $engines = $stmt->fetchAll(\PDO::FETCH_ASSOC);
             $innodbAvailable = false;
 
@@ -110,7 +110,7 @@ class InstallerService
                 }
             }
 
-            if (!$innodbAvailable) {
+            if (! $innodbAvailable) {
                 return [
                     'success' => false,
                     'message' => 'InnoDB storage engine is not available. InnoDB is required for this application.',
@@ -124,7 +124,7 @@ class InstallerService
         } catch (Exception $e) {
             return [
                 'success' => false,
-                'message' => 'Connection failed: ' . $e->getMessage(),
+                'message' => 'Connection failed: '.$e->getMessage(),
             ];
         }
     }
@@ -141,7 +141,7 @@ class InstallerService
             $envExamplePath = base_path('.env.example');
 
             // Use .env.example as template if .env doesn't exist
-            if (!File::exists($envPath) && File::exists($envExamplePath)) {
+            if (! File::exists($envPath) && File::exists($envExamplePath)) {
                 File::copy($envExamplePath, $envPath);
             }
 
@@ -194,7 +194,7 @@ class InstallerService
 
             return true;
         } catch (Exception $e) {
-            throw new Exception('Failed to write environment file: ' . $e->getMessage());
+            throw new Exception('Failed to write environment file: '.$e->getMessage());
         }
     }
 
@@ -214,11 +214,11 @@ class InstallerService
             try {
                 Artisan::call('storage:link', ['--no-interaction' => true]);
             } catch (Exception $e) {
-                logger()->warning('Failed to create storage link: ' . $e->getMessage());
+                logger()->warning('Failed to create storage link: '.$e->getMessage());
             }
         } catch (Exception $e) {
             // Non-critical error, log it but don't fail installation
-            logger()->warning('Failed to finalize installation: ' . $e->getMessage());
+            logger()->warning('Failed to finalize installation: '.$e->getMessage());
         }
     }
 
@@ -239,7 +239,7 @@ class InstallerService
             return preg_replace($pattern, "{$key}=\"{$escaped}\"", $envContent);
         }
 
-        return $envContent . "\n{$key}=\"{$escaped}\"";
+        return $envContent."\n{$key}=\"{$escaped}\"";
     }
 
     /**
@@ -297,7 +297,7 @@ class InstallerService
             ];
         } catch (Exception $e) {
             DB::rollBack();
-            throw new Exception('Installation failed: ' . $e->getMessage());
+            throw new Exception('Installation failed: '.$e->getMessage());
         }
     }
 
@@ -314,7 +314,8 @@ class InstallerService
             'pos', 'products', 'inventory', 'sales', 'customers', 'vendors',
             'charges', 'collections', 'expenses', 'quotations', 'reloads',
             'cheques', 'sold-items', 'purchases', 'payments', 'stores',
-            'employees', 'payroll', 'media', 'settings',
+            'employees', 'payroll', 'media', 'settings', 'profile',
+            'dashboard', 'reports', 'sale-templates', 'quantity',
         ];
 
         foreach ($permissions as $permission) {
@@ -323,7 +324,9 @@ class InstallerService
 
         $superAdminRole->givePermissionTo(Permission::all());
         $adminRole->givePermissionTo($permissions);
-        $userRole->givePermissionTo(['products', 'pos']);
+        $userRole->givePermissionTo([
+            'products', 'pos', 'profile', 'dashboard', 'sale-templates',
+        ]);
     }
 
     /**
@@ -442,7 +445,7 @@ EOT;
             File::put($htaccessPath, $htaccessContent);
         } catch (Exception $e) {
             // Non-critical error, log but don't fail installation
-            logger()->warning('Failed to create .htaccess file: ' . $e->getMessage());
+            logger()->warning('Failed to create .htaccess file: '.$e->getMessage());
         }
     }
 

@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
+use App\Traits\Userstamps;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Traits\Userstamps;
-use App\Models\CashLog;
 
 class Transaction extends Model
 {
@@ -39,7 +38,7 @@ class Transaction extends Model
         // Check if payment_method is 'cash'
         if ($this->payment_method == 'Cash') {
             $description = '';
-            
+
             // Determine the transaction type and amount based on whether it's a refund
             if ($this->amount < 0) {
                 // If amount is negative, it's a refund, so it's 'cash_out' in the CashLog
@@ -56,7 +55,7 @@ class Transaction extends Model
                 'transaction_type' => $transactionType,  // Set the transaction type (cash_in or cash_out)
                 'reference_id' => $this->id,  // Reference the transaction ID
                 'amount' => $this->amount,  // Use the amount as is (negative for refunds)
-                'contact_id'=>$this->contact_id,
+                'contact_id' => $this->contact_id,
                 'source' => 'sales',  // Source is 'transactions'
                 'description' => $description,  // Set description based on the transaction type
                 'store_id' => $this->store_id,  // Store ID from transaction
@@ -75,15 +74,16 @@ class Transaction extends Model
         if ($storeId !== 'All' && $storeId !== 0) {
             return $query->where('store_id', $storeId);
         }
+
         return $query;
     }
 
-    
     public function scopeDateFilter($query, $start_date, $end_date)
     {
-        if (!empty($start_date) && !empty($end_date)) {
+        if (! empty($start_date) && ! empty($end_date)) {
             return $query->whereBetween('transaction_date', [$start_date, $end_date]);
         }
+
         return $query;
     }
 

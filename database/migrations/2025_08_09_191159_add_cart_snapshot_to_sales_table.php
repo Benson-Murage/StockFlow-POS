@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('sales') && !Schema::hasColumn('sales', 'cart_snapshot')) {
+        if (Schema::hasTable('sales') && ! Schema::hasColumn('sales', 'cart_snapshot')) {
             Schema::table('sales', function (Blueprint $table) {
                 $table->json('cart_snapshot')->nullable()->after('payment_status');
             });

@@ -2,12 +2,11 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
-use App\Models\ProductBatch;
-use App\Models\Product;
-use App\Models\ProductStock;
 use App\Models\Contact;
+use App\Models\Product;
+use App\Models\ProductBatch;
+use App\Models\ProductStock;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class ProductSeeder extends Seeder
@@ -72,7 +71,7 @@ class ProductSeeder extends Seeder
             } catch (\Exception $e) {
                 // Rollback the transaction if an error occurs
                 DB::rollBack();
-                $this->command->error('Error while seeding: ' . $e->getMessage());
+                $this->command->error('Error while seeding: '.$e->getMessage());
             }
 
             // Close the file after processing

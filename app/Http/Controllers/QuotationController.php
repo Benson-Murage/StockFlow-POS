@@ -2,21 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\Contact;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
-use App\Models\Store;
-use App\Models\Contact;
 use App\Models\Setting;
-
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\DB;
+use App\Models\Store;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class QuotationController extends Controller
 {
-
     public function store(Request $request)
     {
         $request->validate([
@@ -30,7 +28,7 @@ class QuotationController extends Controller
 
         DB::beginTransaction();
         try {
-            $quotation = new Quotation();
+            $quotation = new Quotation;
             $quotation->contact_id = $request->input('contact_id');
             $quotation->customer_notes = $request->input('customer_notes');
             $quotation->expiry_date = $request->input('expiry_date');
@@ -44,14 +42,14 @@ class QuotationController extends Controller
 
             $quotation->save();
 
-            $quotation_number = 'QTN' . str_pad($quotation->id, 4, '0', STR_PAD_LEFT);
+            $quotation_number = 'QTN'.str_pad($quotation->id, 4, '0', STR_PAD_LEFT);
             $quotation->quotation_number = $quotation_number;
             $quotation->save();
 
             // Save quotation items
             $items = $request->input('cartItems');
             foreach ($items as $item) {
-                $quotationItem = new QuotationItem();
+                $quotationItem = new QuotationItem;
                 $quotationItem->quotation_id = $quotation->id;
                 $quotationItem->product_id = $item['id'];
                 $quotationItem->custom_description = isset($item['description']) ? $item['description'] : '';
@@ -69,7 +67,7 @@ class QuotationController extends Controller
             return response()->json(['success' => 'Quotation created successfully'], 201);
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Error creating quotation: ' . $e->getMessage());
+            Log::error('Error creating quotation: '.$e->getMessage());
 
             return response()->json(['error' => 'Failed to create quotation'], 500);
         }
@@ -98,7 +96,7 @@ class QuotationController extends Controller
 
             return response()->json(['success' => 'Quotation deleted successfully'], 200);
         } catch (\Exception $e) {
-            Log::error('Error deleting quotation: ' . $e->getMessage());
+            Log::error('Error deleting quotation: '.$e->getMessage());
 
             return response()->json(['error' => 'Failed to delete quotation'], 500);
         }

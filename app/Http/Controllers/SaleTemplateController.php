@@ -14,6 +14,7 @@ class SaleTemplateController extends Controller
     {
         return response()->json(SaleTemplate::all()->map(function ($template) {
             $template->cart_items = json_decode($template->cart_items);
+
             return $template;
         }));
     }
@@ -33,7 +34,7 @@ class SaleTemplateController extends Controller
     {
         $request->validate([
             'name' => 'required|string',
-            'note'=> 'nullable|string',
+            'note' => 'nullable|string',
         ]);
 
         $template = SaleTemplate::create([
@@ -42,7 +43,7 @@ class SaleTemplateController extends Controller
             'cart_items' => json_encode($request->cart_items),
         ]);
 
-        return response()->json(['message' => 'Template created successfully!', 'success'=> true], 200);
+        return response()->json(['message' => 'Template created successfully!', 'success' => true], 200);
     }
 
     /**
@@ -75,6 +76,7 @@ class SaleTemplateController extends Controller
     public function destroy(SaleTemplate $saleTemplate)
     {
         $saleTemplate->delete();
-        return response()->json(['message' => 'Template deleted successfully!', 'success'=> true], 200);
+
+        return response()->json(['message' => 'Template deleted successfully!', 'success' => true], 200);
     }
 }

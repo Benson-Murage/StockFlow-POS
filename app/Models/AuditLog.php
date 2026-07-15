@@ -31,4 +31,9 @@ class AuditLog extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    public function loggable()
+    {
+        return $this->morphTo();
+    }
 }

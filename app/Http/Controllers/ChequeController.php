@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use App\Models\Store;
 use App\Models\Cheque;
 use App\Models\Setting;
+use App\Models\Store;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class ChequeController extends Controller
 {
@@ -15,7 +15,7 @@ class ChequeController extends Controller
         $settings = Setting::where('meta_key', 'misc_settings')->first();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
         $settingArray['misc_settings'] = json_decode($settingArray['misc_settings'], true);
-        $cheque_alert = isset($settingArray['cheque_alert']) ? (int)$settingArray['cheque_alert'] : 3;
+        $cheque_alert = isset($settingArray['cheque_alert']) ? (int) $settingArray['cheque_alert'] : 3;
 
         $query = Cheque::query();
         $query->orderByRaw("
@@ -25,7 +25,7 @@ class ChequeController extends Controller
             END
         ")->orderBy('cheque_date', 'asc');
 
-        if (!empty($filters['store']) && $filters['store'] != 0) {
+        if (! empty($filters['store']) && $filters['store'] != 0) {
             $query->where('store_id', $filters['store']);
         }
 
@@ -35,7 +35,7 @@ class ChequeController extends Controller
         }
 
         // Search by name or description (for `remark` or `name` fields)
-        if (!empty($filters['search_query'])) {
+        if (! empty($filters['search_query'])) {
             $query->where(function ($q) use ($filters) {
                 $q->where('name', 'like', "%{$filters['search_query']}%")
                     ->orWhere('remark', 'like', "%{$filters['search_query']}%");
@@ -43,20 +43,22 @@ class ChequeController extends Controller
         }
 
         // Filter by status
-        if (!empty($filters['status']) && $filters['status'] !== 'all') {
+        if (! empty($filters['status']) && $filters['status'] !== 'all') {
             if ($filters['status'] == 'alert') {
                 $query->where('status', 'pending')
                     ->where('cheque_date', '<=', now()->addDays($cheque_alert));
-            } else $query->where('status', $filters['status']);
+            } else {
+                $query->where('status', $filters['status']);
+            }
         }
 
         // Filter by bank
-        if (!empty($filters['bank'])) {
+        if (! empty($filters['bank'])) {
             $query->where('bank', 'like', "%{$filters['bank']}%");
         }
 
         // Filter by direction (issued/received)
-        if (!empty($filters['direction']) && $filters['direction'] !== 'all') {
+        if (! empty($filters['direction']) && $filters['direction'] !== 'all') {
             $query->where('direction', $filters['direction']);
         }
 
@@ -70,15 +72,16 @@ class ChequeController extends Controller
         // Pagination with filters applied
         $results = $query->paginate($perPage);
         $results->appends($filters);
+
         return $results;
     }
-
 
     public function index(Request $request)
     {
         $filters = $request->only(['store', 'start_date', 'end_date', 'search_query', 'status', 'bank', 'direction', 'min_amount', 'max_amount', 'per_page']);
         $stores = Store::all();
         $cheques = $this->getCheques($filters);
+
         return Inertia::render('Cheque/Cheque', [
             'pageLabel' => 'Cheques',
             'stores' => $stores,

@@ -2,24 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
+use App\Models\CashLog;
+use App\Models\Contact;
+use App\Models\Product;
+use App\Models\ProductStock;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
-use App\Models\Contact;
 use App\Models\User;
-use App\Models\ProductStock;
-use App\Models\CashLog;
-use App\Models\Product;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Notification;
 use App\Notifications\SaleCreated;
 use App\Notifications\SaleDeleted;
 use App\Services\ReceiptDataService;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Inertia\Inertia;
 
 class SaleController extends Controller
 {
@@ -67,12 +66,13 @@ class SaleController extends Controller
         }
 
         if (isset($filters['query'])) {
-            $query->where('invoice_number', 'LIKE', '%' . $filters['query'] . '%');
+            $query->where('invoice_number', 'LIKE', '%'.$filters['query'].'%');
         }
 
         $perPage = $filters['per_page'] ?? 100;
         $results = $query->paginate($perPage);
         $results->appends($filters);
+
         return $results;
     }
 
@@ -93,9 +93,9 @@ class SaleController extends Controller
     {
         $receiptData = ReceiptDataService::getReceiptData($id);
 
-        \Log::info('Receipt data for sale ID ' . $id, $receiptData);
+        \Log::info('Receipt data for sale ID '.$id, $receiptData);
 
-        if (!$receiptData['sale']) {
+        if (! $receiptData['sale']) {
             abort(404);
         }
 
@@ -149,14 +149,15 @@ class SaleController extends Controller
 
         if (isset($filters['query'])) {
             $query->where(function ($q) use ($filters) {
-                $q->where('products.name', 'LIKE', '%' . $filters['query'] . '%')
-                    ->orWhere('products.barcode', 'LIKE', '%' . $filters['query'] . '%');
+                $q->where('products.name', 'LIKE', '%'.$filters['query'].'%')
+                    ->orWhere('products.barcode', 'LIKE', '%'.$filters['query'].'%');
             });
         }
 
         $perPage = $filters['per_page'] ?? 100;
         $results = $query->paginate($perPage);
         $results->appends($filters);
+
         return $results;
     }
 
@@ -174,12 +175,12 @@ class SaleController extends Controller
             'products.name',
             DB::raw('sum(sale_items.quantity) as total_quantity')
         )
-        ->where('sale_items.item_type', 'product')
-        ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-        ->join('products', 'sale_items.product_id', '=', 'products.id')
-        ->groupBy('sale_items.product_id', 'products.name');
+            ->where('sale_items.item_type', 'product')
+            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
+            ->join('products', 'sale_items.product_id', '=', 'products.id')
+            ->groupBy('sale_items.product_id', 'products.name');
 
-        if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
+        if (! empty($filters['start_date']) && ! empty($filters['end_date'])) {
             $soldItems = $soldItems->whereBetween('sales.sale_date', [$filters['start_date'], $filters['end_date']]);
         }
         $soldItems = $soldItems->get()->map(function ($item) {
@@ -191,6 +192,7 @@ class SaleController extends Controller
                 ],
             ];
         });
+
         return Inertia::render('SoldItem/SoldItemSummary', [
             'sold_items' => $soldItems,
             'pageLabel' => 'Sold Items',
@@ -202,6 +204,7 @@ class SaleController extends Controller
         $filters = $request->only(['contact_id', 'start_date', 'end_date', 'per_page', 'order_by', 'query', 'item_type', 'is_report']);
         $soldItems = $this->getSoldItems($filters);
         $contacts = Contact::select('id', 'name', 'balance')->customers()->get();
+
         return Inertia::render('SoldItem/SoldItem', [
             'sold_items' => $soldItems,
             'contacts' => $contacts,
@@ -312,14 +315,14 @@ class SaleController extends Controller
             'discount' => $sales->sum('discount'), // Sum of discounts
             'amount_received' => $sales->sum('amount_received'), // Sum of amounts received
             'address' => $sales->first()->address, // Use the first sale's address
-            'name' => $sales->first()->name . ' | Balance: ' . $sales->first()->balance, // Use the first sale's customer name
+            'name' => $sales->first()->name.' | Balance: '.$sales->first()->balance, // Use the first sale's customer name
             'created_by' => $sales->first()->created_by, // Use the first sale's creator
-            'invoice_number' => 'Merged-' . uniqid(), // Generate a unique invoice number for the merged sale
+            'invoice_number' => 'Merged-'.uniqid(), // Generate a unique invoice number for the merged sale
             'sale_prefix' => '', // Use the first sale's prefix
             'contact_number' => $sales->first()->contact_number, // Use the first sale's contact number
             'created_at' => now(), // Set current timestamp for the merged sale
             'balance' => $sales->first()->balance,
-            'whatsapp' => $sales->first()->whatsapp
+            'whatsapp' => $sales->first()->whatsapp,
         ];
 
         return Inertia::render('Sale/Receipt', [
@@ -334,29 +337,21 @@ class SaleController extends Controller
     {
         /** @var \App\Models\User */
         $user = Auth::user();
-        if (!$user->hasRole('admin')) {
+        if (! $user->hasRole('super-admin')) {
             return response()->json(['error' => 'You are not authorized to delete a sale'], 403);
         }
-        $today = Carbon::today();
-        $sale = Sale::find($id);
-        if (!$sale) {
-            return response()->json(['error' => 'Sale not found'], 404);
-        }
 
-        if (!$sale->created_at->isSameDay($today)) {
+        $sale = Sale::findOrFail($id);
+
+        if (! $sale->created_at->isSameDay(Carbon::today())) {
             return response()->json(['error' => 'Only sales created today can be deleted'], 403);
         }
 
         DB::beginTransaction();
         try {
-            $sale = Sale::findOrFail($id);
-
-            // Delete associated sale items
             foreach ($sale->saleItems as $item) {
-
                 $product = Product::find($item->product_id);
-                // If the item affects stock, adjust the stock back
-                if ($product->is_stock_managed) {
+                if ($product && $product->is_stock_managed) {
                     $productStock = ProductStock::where('store_id', $sale->store_id)
                         ->where('batch_id', $item->batch_id)
                         ->first();
@@ -365,21 +360,20 @@ class SaleController extends Controller
                         $productStock->save();
                     }
                 }
-                $item->delete(); // Delete the sale item
+                $item->delete();
             }
 
-            // Delete associated transactions
             foreach ($sale->transactions as $transaction) {
                 if ($transaction->payment_method == 'Cash') {
                     CashLog::where('reference_id', $transaction->id)->where('source', 'sales')->delete();
-                } else if ($transaction->payment_method == 'Credit') {
-                    Contact::where('id', $sale->contact_id)->increment('balance', $transaction['amount']);
+                } elseif (in_array($transaction->payment_method, ['Credit', 'Account'])) {
+                    Contact::where('id', $sale->contact_id)->increment('balance', $transaction->amount);
                 }
                 $transaction->delete();
             }
+
             $sale->deleted_by = Auth::id();
             $sale->save();
-            // Delete the sale
             $sale->delete();
             DB::commit();
 
@@ -400,8 +394,26 @@ class SaleController extends Controller
             return response()->json(['success' => 'Sale deleted successfully'], 200);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json(['error' => $e->getMessage()], 500);
         }
+    }
+
+    public function getStatus(Request $request, $sale)
+    {
+        $sale = Sale::findOrFail($sale);
+
+        return response()->json([
+            'status' => $sale->status,
+            'payment_status' => $sale->payment_status,
+            'amount_received' => $sale->amount_received,
+            'total_amount' => $sale->total_amount,
+        ]);
+    }
+
+    public function getReceipt(Request $request, $sale)
+    {
+        return $this->apiReceipt($request, $sale);
     }
 
     public function sendNotification($id)
@@ -434,10 +446,10 @@ class SaleController extends Controller
     {
         $settings = Setting::all();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        if (!empty($settingArray['shop_logo'])) {
+        if (! empty($settingArray['shop_logo'])) {
             $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
             if (str_starts_with($settingArray['shop_logo'], '/')) {
-                $settingArray['shop_logo'] = request()->getSchemeAndHttpHost() . $settingArray['shop_logo'];
+                $settingArray['shop_logo'] = request()->getSchemeAndHttpHost().$settingArray['shop_logo'];
             }
         }
         $isJson = $request->input('isJson');
@@ -463,7 +475,7 @@ class SaleController extends Controller
             ->where('sales.id', $id)
             ->first();
 
-        if (!$sale) {
+        if (! $sale) {
             return response()->json(['error' => 'Sale not found'], 404);
         }
 
@@ -505,135 +517,137 @@ class SaleController extends Controller
             ->header('Content-Type', 'text/plain');
     }
 
-    function formatQuantity($quantity)
+    public function formatQuantity($quantity)
     {
         if (fmod($quantity, 1) !== 0.0) {
             return number_format($quantity, 2);
         }
+
         return (int) $quantity;
     }
 
     public function rawReceiptProductLineTemplate($sale, $user, $saleItems, $settingArray)
     {
-        $lineWidth  = 44;
-        $lineSep    = str_repeat("-", $lineWidth) . "\r\n";
-        $itemSep    = str_repeat(".", $lineWidth) . "\r\n";
+        $lineWidth = 44;
+        $lineSep = str_repeat('-', $lineWidth)."\r\n";
+        $itemSep = str_repeat('.', $lineWidth)."\r\n";
 
         // columns (sum = 42)
-        $colQty     = 6;   // "999x"
-        $colUnit    = 10;  // unit price
-        $colDisc    = 10;  // discount
-        $colTotal   = 18;  // line total
+        $colQty = 6;   // "999x"
+        $colUnit = 10;  // unit price
+        $colDisc = 10;  // discount
+        $colTotal = 18;  // line total
 
         $summaryPad = 24;
 
-        $text  = $lineSep;
-        $text .= "Sale: " . $sale->sale_prefix . "/" . $sale->invoice_number . "\r\n";
-        $text .= "Date: " . date('d-m-Y h:i A', strtotime($sale->created_at)) . "\r\n";
-        $text .= "Client: " . $sale->client_name . "\r\n";
-        $text .= "Created By: " . ($user ? $user->name : '-') . "\r\n";
+        $text = $lineSep;
+        $text .= 'Sale: '.$sale->sale_prefix.'/'.$sale->invoice_number."\r\n";
+        $text .= 'Date: '.date('d-m-Y h:i A', strtotime($sale->created_at))."\r\n";
+        $text .= 'Client: '.$sale->client_name."\r\n";
+        $text .= 'Created By: '.($user ? $user->name : '-')."\r\n";
         $text .= $lineSep;
 
         // items
         foreach ($saleItems as $index => $item) {
             $productName = $item->product_name;
             if ($item->account_number) {
-                $productName .= " (Acc:" . $item->account_number . ")";
+                $productName .= ' (Acc:'.$item->account_number.')';
             }
 
             // Line 1 → product name
-            $text .= '#' . str_pad(($index + 1) . '.', 2, '0', STR_PAD_LEFT) . $productName . "\r\n";
+            $text .= '#'.str_pad(($index + 1).'.', 2, '0', STR_PAD_LEFT).$productName."\r\n";
 
             // calculate values
-            $qty   = $item->quantity;
-            $unit  = number_format($item->unit_price, 2);
-            $disc  = number_format($item->discount, 2);
+            $qty = $item->quantity;
+            $unit = number_format($item->unit_price, 2);
+            $disc = number_format($item->discount, 2);
             $total = number_format(($item->unit_price * $item->quantity) - $item->discount, 2);
 
             // Line 2 → aligned columns
-            $lineQty   = str_pad($qty, $colQty, " ", STR_PAD_BOTH);
-            $lineUnit  = str_pad($unit, $colUnit, " ", STR_PAD_LEFT);
-            $lineDisc  = str_pad($disc, $colDisc, " ", STR_PAD_LEFT);
+            $lineQty = str_pad($qty, $colQty, ' ', STR_PAD_BOTH);
+            $lineUnit = str_pad($unit, $colUnit, ' ', STR_PAD_LEFT);
+            $lineDisc = str_pad($disc, $colDisc, ' ', STR_PAD_LEFT);
             if ($total == 0) {
-                $lineTotal = str_pad('FREE', $colTotal, " ", STR_PAD_LEFT);
+                $lineTotal = str_pad('FREE', $colTotal, ' ', STR_PAD_LEFT);
             } else {
-                $lineTotal = str_pad($total, $colTotal, " ", STR_PAD_LEFT);
+                $lineTotal = str_pad($total, $colTotal, ' ', STR_PAD_LEFT);
             }
 
-            $text .= $lineQty . 'x' . $lineUnit . $lineDisc . $lineTotal . "\r\n";
+            $text .= $lineQty.'x'.$lineUnit.$lineDisc.$lineTotal."\r\n";
             if ($index < count($saleItems) - 1) {
                 $text .= $itemSep;
             }
         }
 
         $text .= $lineSep;
-        $text .= str_pad("Total:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->total_amount + $sale->discount, 2), 20, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Discount:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->discount, 2), 20, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Net Total:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->total_amount, 2), 20, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Paid:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->amount_received, 2), 20, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Change:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->amount_received - $sale->total_amount, 2), 20, " ", STR_PAD_LEFT) . "\r\n\n";
-        $text .= $settingArray['sale_receipt_note'] . "\r\n\n";
+        $text .= str_pad('Total:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->total_amount + $sale->discount, 2), 20, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Discount:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->discount, 2), 20, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Net Total:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->total_amount, 2), 20, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Paid:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->amount_received, 2), 20, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Change:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->amount_received - $sale->total_amount, 2), 20, ' ', STR_PAD_LEFT)."\r\n\n";
+        $text .= $settingArray['sale_receipt_note']."\r\n\n";
 
         return $text;
     }
+
     public function rawReceiptProductSidedTemplate($sale, $user, $saleItems, $settingArray)
     {
         $lineWidth = 48;
-        $lineSep = str_repeat("-", $lineWidth) . "\r\n";
-        $itemSep = str_repeat(".", $lineWidth) . "\r\n";
+        $lineSep = str_repeat('-', $lineWidth)."\r\n";
+        $itemSep = str_repeat('.', $lineWidth)."\r\n";
 
         // Define fixed column widths
-        $colQty     = 10;   // "999x"
-        $colUnit    = 12;  // unit price
-        $colTotal   = 18;  // line total
+        $colQty = 10;   // "999x"
+        $colUnit = 12;  // unit price
+        $colTotal = 18;  // line total
 
         $summaryPad = 24;
         $text = $lineSep;
-        $text .= "Sale: " . $sale->sale_prefix . "/" . $sale->invoice_number . "\r\n";
-        $text .= "Date: " . date('d-m-Y h:i A', strtotime($sale->created_at)) . "\r\n";
-        $text .= "Client: " . $sale->client_name . "\r\n";
-        $text .= "Created By: " . ($user ? $user->name : '-') . "\r\n";
+        $text .= 'Sale: '.$sale->sale_prefix.'/'.$sale->invoice_number."\r\n";
+        $text .= 'Date: '.date('d-m-Y h:i A', strtotime($sale->created_at))."\r\n";
+        $text .= 'Client: '.$sale->client_name."\r\n";
+        $text .= 'Created By: '.($user ? $user->name : '-')."\r\n";
         $text .= $lineSep;
 
         foreach ($saleItems as $index => $item) {
             $productName = $item->product_name;
             if ($item->account_number) {
-                $productName .= " (Acc:" . $item->account_number . ")";
+                $productName .= ' (Acc:'.$item->account_number.')';
             }
 
-            $unit  = number_format($item->unit_price, 2);
-            $disc = ($item->discount*$item->quantity)+$item->flat_discount;
+            $unit = number_format($item->unit_price, 2);
+            $disc = ($item->discount * $item->quantity) + $item->flat_discount;
             $total = number_format(($item->unit_price * $item->quantity) - $disc, 2);
 
             // Calculate space for product name (everything before the 'Total' column)
             $spaceBeforeTotal = $lineWidth - $colTotal;
-            $prefix = '#' . str_pad(($index + 1) . '.', 2, '0', STR_PAD_LEFT) . ' ';
+            $prefix = '#'.str_pad(($index + 1).'.', 2, '0', STR_PAD_LEFT).' ';
 
             // Wrap product name to fit available width
             $lines = [];
             $words = explode(' ', $productName);
             $currentLine = $prefix;
             foreach ($words as $word) {
-                if (strlen($currentLine . $word) + 1 > $spaceBeforeTotal) {
+                if (strlen($currentLine.$word) + 1 > $spaceBeforeTotal) {
                     $lines[] = $currentLine;
-                    $currentLine = '   ' . $word; // indent wrapped lines
+                    $currentLine = '   '.$word; // indent wrapped lines
                 } else {
-                    $currentLine .= ($currentLine === $prefix ? '' : ' ') . $word;
+                    $currentLine .= ($currentLine === $prefix ? '' : ' ').$word;
                 }
             }
             $lines[] = $currentLine;
 
             // Add wrapped product name lines
             foreach ($lines as $line) {
-                $text .= $line . "\r\n";
+                $text .= $line."\r\n";
             }
 
             // Line 2 → aligned columns
-            $lineQty   = str_pad('   ' . $item->quantity . ($item->free_quantity !=0 ? '+[Free: ' . $this->formatQuantity($item->free_quantity) . ']' : ''), $colQty, " ", STR_PAD_BOTH);
-            $lineUnit  = str_pad($unit, $colUnit, " ", STR_PAD_LEFT);
-            $lineTotal = ($disc == 0) ? str_pad($total, $colTotal, " ", STR_PAD_LEFT) : str_pad('(' . ($disc)*-1 . ') ' . $total, $colTotal, " ", STR_PAD_LEFT);
+            $lineQty = str_pad('   '.$item->quantity.($item->free_quantity != 0 ? '+[Free: '.$this->formatQuantity($item->free_quantity).']' : ''), $colQty, ' ', STR_PAD_BOTH);
+            $lineUnit = str_pad($unit, $colUnit, ' ', STR_PAD_LEFT);
+            $lineTotal = ($disc == 0) ? str_pad($total, $colTotal, ' ', STR_PAD_LEFT) : str_pad('('.($disc) * -1 .') '.$total, $colTotal, ' ', STR_PAD_LEFT);
 
-            $text .= $lineUnit .$lineQty. $lineTotal . "\r\n";
+            $text .= $lineUnit.$lineQty.$lineTotal."\r\n";
 
             if ($index < count($saleItems) - 1) {
                 $text .= $itemSep;
@@ -641,12 +655,12 @@ class SaleController extends Controller
         }
 
         $text .= $lineSep;
-        $text .= str_pad("Total:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->total_amount + $sale->discount, 2), 24, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Discount:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->discount, 2), 24, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Net Total:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->total_amount, 2), 24, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Paid:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->amount_received, 2), 24, " ", STR_PAD_LEFT) . "\r\n";
-        $text .= str_pad("Change:", $summaryPad, " ", STR_PAD_RIGHT) . str_pad(number_format($sale->amount_received - $sale->total_amount, 2), 24, " ", STR_PAD_LEFT) . "\r\n\n";
-        $text .= $settingArray['sale_receipt_note'] . "\r\n\n";
+        $text .= str_pad('Total:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->total_amount + $sale->discount, 2), 24, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Discount:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->discount, 2), 24, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Net Total:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->total_amount, 2), 24, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Paid:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->amount_received, 2), 24, ' ', STR_PAD_LEFT)."\r\n";
+        $text .= str_pad('Change:', $summaryPad, ' ', STR_PAD_RIGHT).str_pad(number_format($sale->amount_received - $sale->total_amount, 2), 24, ' ', STR_PAD_LEFT)."\r\n\n";
+        $text .= $settingArray['sale_receipt_note']."\r\n\n";
 
         return $text;
     }
@@ -674,7 +688,7 @@ class SaleController extends Controller
 
             // Verify store exists
             $store = \App\Models\Store::find($storeId);
-            if (!$store) {
+            if (! $store) {
                 return response()->json([
                     'error' => 'Store not found',
                 ], 404);
@@ -685,7 +699,7 @@ class SaleController extends Controller
                 ->orderBy('created_at', 'desc');
 
             // Only exclude if we have invoice numbers to exclude
-            if (!empty($excludeInvoiceNumbers)) {
+            if (! empty($excludeInvoiceNumbers)) {
                 $query->whereNotIn('invoice_number', $excludeInvoiceNumbers);
             }
 
@@ -705,7 +719,7 @@ class SaleController extends Controller
                 'created_at',
                 'note',
             ])
-            ->paginate($perPage, ['*'], 'page', $page);
+                ->paginate($perPage, ['*'], 'page', $page);
 
             return response()->json([
                 'data' => $sales->items(),

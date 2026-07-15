@@ -2,10 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use App\Models\Setting;
-use Illuminate\Support\Facades\Auth;
 use Spatie\Permission\Models\Role;
 
 class HandleInertiaRequests extends Middleware
@@ -20,7 +19,7 @@ class HandleInertiaRequests extends Middleware
     /**
      * Determine the current asset version.
      */
-    public function version(Request $request): string|null
+    public function version(Request $request): ?string
     {
         return parent::version($request);
     }
@@ -67,12 +66,12 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'settings'=>[
-                'shop_name'=> $shopName ?? 'StockFlowPOS',
-                'currency_settings'=>$currencySettings,
+            'settings' => [
+                'shop_name' => $shopName ?? 'StockFlowPOS',
+                'currency_settings' => $currencySettings,
             ],
-            'modules'=> $modules ?? [],
-            'userPermissions'=>$permissions->pluck('name'),
+            'modules' => $modules ?? [],
+            'userPermissions' => $permissions->pluck('name'),
         ];
     }
 }

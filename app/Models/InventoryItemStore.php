@@ -11,4 +11,14 @@ class InventoryItemStore extends Model
         'store_id',
         'quantity',
     ];
+
+    public function item()
+    {
+        return $this->belongsTo(InventoryItem::class, 'inventory_item_id');
+    }
+
+    public function store()
+    {
+        return $this->belongsTo(Store::class);
+    }
 }

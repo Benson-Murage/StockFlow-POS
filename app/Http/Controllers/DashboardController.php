@@ -3,21 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cheque;
-use Inertia\Inertia;
-use Illuminate\Http\Request;
-use App\Models\Product;
-use App\Models\ProductStock;
-use App\Models\SaleItem;
 use App\Models\Contact;
-use App\Models\Sale;
-use App\Models\Transaction;
 use App\Models\Expense;
 use App\Models\InventoryTransaction;
+use App\Models\Product;
+use App\Models\ProductStock;
+use App\Models\SalaryRecord;
+use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\Setting;
 use App\Models\Store;
-use App\Models\SalaryRecord;
-use Illuminate\Support\Facades\DB;
+use App\Models\Transaction;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
@@ -27,8 +27,8 @@ class DashboardController extends Controller
 
         $settings = Setting::whereIn('meta_key', ['shop_logo', 'misc_settings'])->get();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        
-        if (!empty($settingArray['shop_logo'])) {
+
+        if (! empty($settingArray['shop_logo'])) {
             $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
         }
         $store_id = session('store_id', Auth::user()->store_id);
@@ -41,7 +41,7 @@ class DashboardController extends Controller
             }
         }
 
-        $cheque_alert = isset($settingArray['cheque_alert']) ? (int)$settingArray['cheque_alert'] : 2;
+        $cheque_alert = isset($settingArray['cheque_alert']) ? (int) $settingArray['cheque_alert'] : 2;
         $pending_cheque_count = Cheque::where('status', 'pending')->count();
 
         $cheque_alert_count = Cheque::where('status', 'pending')
@@ -71,22 +71,22 @@ class DashboardController extends Controller
             ->where('product_stocks.quantity', '<=', 0)
             ->count();
 
-        //Sales chart - Apply store filter
+        // Sales chart - Apply store filter
         $store_id = session('store_id', Auth::user()->store_id);
         $isAdmin = Auth::user()->user_role === 'admin' || Auth::user()->user_role === 'super-admin';
 
         $totalSaleAmount = Sale::selectRaw('date(sale_date) as date, SUM(total_amount) as sale, 0 as cash, SUM(profit_amount) as profit')
             ->whereBetween('sale_date', [now()->startOfMonth()->subMonths(3), now()])
-            ->when(!$isAdmin, fn($q) => $q->where('store_id', $store_id))
+            ->when(! $isAdmin, fn ($q) => $q->where('store_id', $store_id))
             ->groupBy('date');
 
         $totalPayments = Transaction::selectRaw('date(transaction_date) as date, 0 as sale, SUM(amount) as cash, 0 as profit')
             ->whereBetween('transaction_date', [now()->startOfMonth()->subMonths(3), now()])
             ->whereIn('payment_method', ['cash', 'Cash'])
-            ->when(!$isAdmin, fn($q) => $q->where('store_id', $store_id))
+            ->when(! $isAdmin, fn ($q) => $q->where('store_id', $store_id))
             ->groupBy('date');
 
-        $saleChart =  $totalSaleAmount->unionAll($totalPayments)
+        $saleChart = $totalSaleAmount->unionAll($totalPayments)
             ->orderBy('date')
             ->get()
             ->groupBy('date')
@@ -98,7 +98,7 @@ class DashboardController extends Controller
                     'profit' => $group->whereNotNull('profit')->sum('profit'),
                 ];
             })->values()->toArray();
-        //Sales chart end
+        // Sales chart end
 
         $customerBalance = Contact::customers()->sum('balance');
         $data['totalValuation'] = number_format($totalValuation);
@@ -113,7 +113,7 @@ class DashboardController extends Controller
             'data' => $data,
             'logo' => $settingArray['shop_logo'],
             'version' => $version,
-            'store_name' => $store_name
+            'store_name' => $store_name,
         ]);
     }
 
@@ -124,7 +124,7 @@ class DashboardController extends Controller
         $store_id = session('store_id', Auth::user()->store_id);
 
         // Apply store filter if user is not admin
-        $storeFilter = function($query) use ($store_id) {
+        $storeFilter = function ($query) use ($store_id) {
             if (Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin') {
                 $query->where('store_id', $store_id);
             }
@@ -133,54 +133,54 @@ class DashboardController extends Controller
         // Basic metrics
         $data['inventory_purchase'] = InventoryTransaction::where('transaction_type', 'purchase')
             ->whereBetween('transaction_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->sum('total');
 
         $data['total_sales'] = Sale::whereBetween('sale_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->sum('total_amount');
 
         $data['cash_in'] = Transaction::where('payment_method', 'cash')
             ->whereBetween('transaction_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->sum('amount');
 
         $data['expenses'] = Expense::whereBetween('expense_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->sum('amount');
 
         $data['salary_expense'] = SalaryRecord::DateFilter($startDate, $endDate)
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->sum('net_salary');
 
         $data['expenses'] += $data['salary_expense'];
 
         // Enhanced metrics
         $data['total_profit'] = Sale::whereBetween('sale_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->sum('profit_amount');
 
         $data['total_transactions'] = Transaction::whereBetween('transaction_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->count();
 
         $data['total_sales_count'] = Sale::whereBetween('sale_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->count();
 
         // Payment method breakdown
         $data['payment_methods'] = Transaction::select('payment_method', DB::raw('SUM(amount) as total'))
             ->whereBetween('transaction_date', [$startDate, $endDate])
-            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin', 
-                fn($q) => $q->where('store_id', $store_id))
+            ->when($store_id && Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin',
+                fn ($q) => $q->where('store_id', $store_id))
             ->groupBy('payment_method')
             ->get()
             ->pluck('total', 'payment_method')
@@ -190,8 +190,8 @@ class DashboardController extends Controller
         $data['net_cash_flow'] = $data['cash_in'] - $data['expenses'];
 
         // Average sale amount
-        $data['average_sale'] = $data['total_sales_count'] > 0 
-            ? $data['total_sales'] / $data['total_sales_count'] 
+        $data['average_sale'] = $data['total_sales_count'] > 0
+            ? $data['total_sales'] / $data['total_sales_count']
             : 0;
 
         return response()->json([

@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\File;
-use App\Models\Product;
 use App\Models\Attachment;
+use App\Models\Product;
 use App\Models\Setting;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
 
 class MediaController extends Controller
 {
@@ -47,12 +47,13 @@ class MediaController extends Controller
             $attachment->path = Storage::url($attachment->path);
 
             // Convert size from bytes to KB
-            $attachment->size = round($attachment->size / 1024, 2) . 'KB'; // Converts bytes to KB and rounds to 2 decimal places
+            $attachment->size = round($attachment->size / 1024, 2).'KB'; // Converts bytes to KB and rounds to 2 decimal places
 
             return $attachment;
         });
 
         $settings = Setting::where('meta_key', 'misc_settings')->pluck('meta_value', 'meta_key')->first();
+
         // Pass the data to the view
         return Inertia::render('Media/Media', [
             'images' => $attachments, // Structure: ['directoryName' => ['file1', 'file2', ...]]
@@ -103,7 +104,7 @@ class MediaController extends Controller
             DB::rollBack();
 
             // Optionally, log the error
-            Log::error("Migration failed: " . $e->getMessage());
+            Log::error('Migration failed: '.$e->getMessage());
 
             // Return error response
             return $e->getMessage();
@@ -125,17 +126,17 @@ class MediaController extends Controller
 
         // Get the attachment based on the ID
         $attachment = Attachment::find($attachmentId);
-        if (!$attachment) {
+        if (! $attachment) {
             return response()->json(['error' => 'Attachment not found'], 404);
         }
 
         $relativePath = parse_url($imageUrl, PHP_URL_PATH);
         // dd($relativePath);
         $relativePath = str_replace('/storage/', '', $relativePath);
-        $storagePath = storage_path('app/public/' . $relativePath);
+        $storagePath = storage_path('app/public/'.$relativePath);
 
         // Check if file exists at that location
-        if (!file_exists($storagePath)) {
+        if (! file_exists($storagePath)) {
             return response()->json(['error' => 'Image not found at the specified location'], 404);
         }
 

@@ -13,4 +13,14 @@ class InventoryTransactionItem extends Model
         'cost',
         'transaction_date',
     ];
+
+    public function transaction()
+    {
+        return $this->belongsTo(InventoryTransaction::class, 'inventory_transaction_id');
+    }
+
+    public function item()
+    {
+        return $this->belongsTo(InventoryItem::class, 'inventory_item_id');
+    }
 }

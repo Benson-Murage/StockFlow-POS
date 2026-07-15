@@ -3,10 +3,10 @@
 namespace App\Listeners;
 
 use App\Models\AuditLog;
-use Illuminate\Auth\Events\Login;
-use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 
@@ -41,7 +41,7 @@ class LogAuthenticationEvent
                 ? $event->reason->getMessage()
                 : (string) $event->reason;
         } elseif (isset($event->credentials['email'])) {
-            $reason = 'Invalid credentials for: ' . $event->credentials['email'];
+            $reason = 'Invalid credentials for: '.$event->credentials['email'];
         }
 
         $this->log('login_failed', null, null, [

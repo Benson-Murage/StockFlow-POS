@@ -2,48 +2,47 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\Vite;
-use Illuminate\Support\ServiceProvider;
-use Opcodes\LogViewer\Facades\LogViewer;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Config;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\App;
-use Illuminate\Support\Facades\Blade;
-use App\Models\Setting;
-use App\Models\AuditLog;
-use App\Models\User;
-use App\Models\Sale;
-use App\Models\SaleItem;
-use App\Models\Purchase;
-use App\Models\PurchaseItem;
-use App\Models\PurchaseTransaction;
+use App\Models\Attachment;
+use App\Models\CashLog;
+use App\Models\Cheque;
+use App\Models\Collection;
+use App\Models\Contact;
+use App\Models\Employee;
+use App\Models\EmployeeBalanceLog;
+use App\Models\Expense;
+use App\Models\InventoryItem;
+use App\Models\InventoryItemStore;
+use App\Models\InventoryTransaction;
+use App\Models\InventoryTransactionItem;
+use App\Models\LoyaltyPointTransaction;
+use App\Models\MpesaPayment;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductStock;
-use App\Models\Contact;
-use App\Models\Employee;
-use App\Models\SalaryRecord;
-use App\Models\EmployeeBalanceLog;
-use App\Models\Expense;
-use App\Models\CashLog;
-use App\Models\Transaction;
-use App\Models\Cheque;
+use App\Models\Purchase;
+use App\Models\PurchaseItem;
+use App\Models\PurchaseTransaction;
+use App\Models\QuantityAdjustment;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
-use App\Models\InventoryItem;
-use App\Models\InventoryTransaction;
-use App\Models\InventoryTransactionItem;
-use App\Models\InventoryItemStore;
-use App\Models\Store;
-use App\Models\MpesaPayment;
-use App\Models\Collection;
-use App\Models\LoyaltyPointTransaction;
-use App\Models\QuantityAdjustment;
 use App\Models\ReloadAndBillMeta;
+use App\Models\SalaryRecord;
+use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\SaleTemplate;
-use App\Models\Attachment;
+use App\Models\Setting;
+use App\Models\Store;
+use App\Models\Transaction;
+use App\Models\User;
 use App\Observers\AuditObserver;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\ServiceProvider;
+use Opcodes\LogViewer\Facades\LogViewer;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -70,6 +69,7 @@ class AppServiceProvider extends ServiceProvider
         LogViewer::auth(function ($request) {
             /** @var \App\Models\User */
             $user = Auth::user();
+
             return $user && $user->hasRole('super-admin');
         });
 
@@ -111,7 +111,7 @@ class AppServiceProvider extends ServiceProvider
         // Load mail settings from database (if table exists)
         // Skip during console commands and if table doesn't exist yet
         try {
-            if (!App::runningInConsole() && Schema::hasTable('settings')) {
+            if (! App::runningInConsole() && Schema::hasTable('settings')) {
                 $mailSetting = Setting::where('meta_key', 'mail_settings')->first();
 
                 if ($mailSetting) {
@@ -128,7 +128,7 @@ class AppServiceProvider extends ServiceProvider
             }
         } catch (\Exception $e) {
             // Silently fail if settings table doesn't exist (e.g., during fresh installation)
-            \Illuminate\Support\Facades\Log::debug('Settings table not available: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::debug('Settings table not available: '.$e->getMessage());
         }
     }
 }

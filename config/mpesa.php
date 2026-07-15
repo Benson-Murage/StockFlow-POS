@@ -6,7 +6,6 @@ return [
     'shortcode' => env('MPESA_SHORTCODE', ''),
     'passkey' => env('MPESA_PASSKEY', ''),
     'environment' => env('MPESA_ENV', 'sandbox'), // sandbox | production
-    'callback_url' => env('MPESA_CALLBACK_URL', env('APP_URL') . '/api/payments/mpesa/callback'),
+    'callback_url' => env('MPESA_CALLBACK_URL', env('APP_URL').'/api/payments/mpesa/callback'),
     'request_timeout' => env('MPESA_TIMEOUT', 30),
 ];
-

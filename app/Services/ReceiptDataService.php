@@ -14,7 +14,7 @@ class ReceiptDataService
      * Get receipt data for a given sale ID
      * Returns a structured array with sale, salesItems, settings, and user_name
      *
-     * @param int $saleId
+     * @param  int  $saleId
      * @return array
      */
     public static function getReceiptData($saleId)
@@ -24,10 +24,10 @@ class ReceiptDataService
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
 
         // Convert shop_logo to absolute URL for printing
-        if (!empty($settingArray['shop_logo'])) {
+        if (! empty($settingArray['shop_logo'])) {
             $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
             if (str_starts_with($settingArray['shop_logo'], '/')) {
-                $settingArray['shop_logo'] = request()->getSchemeAndHttpHost() . $settingArray['shop_logo'];
+                $settingArray['shop_logo'] = request()->getSchemeAndHttpHost().$settingArray['shop_logo'];
             }
         }
 

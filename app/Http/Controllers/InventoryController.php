@@ -6,11 +6,11 @@ use App\Models\InventoryItem;
 use App\Models\InventoryItemStore;
 use App\Models\InventoryTransaction;
 use App\Models\InventoryTransactionItem;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
 use App\Models\Store;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
 
 class InventoryController extends Controller
 {
@@ -20,6 +20,7 @@ class InventoryController extends Controller
         $inventory_items = InventoryItem::join('inventory_item_stores', 'inventory_items.id', '=', 'inventory_item_stores.inventory_item_id')
             ->select('inventory_items.*', 'inventory_item_stores.store_id', 'inventory_item_stores.quantity')
             ->paginate(100);
+
         return Inertia::render('Inventory/Inventory', [
             'inventory_items' => $inventory_items,
             'stores' => $stores,
@@ -32,14 +33,14 @@ class InventoryController extends Controller
 
         DB::beginTransaction();
         try {
-            $inventory_item = new InventoryItem();
+            $inventory_item = new InventoryItem;
             $inventory_item->fill($request->only($inventory_item->fillable));
             $inventory_item->save();
 
             InventoryItemStore::create([
                 'inventory_item_id' => $inventory_item->id,
                 'store_id' => $request->store_id,
-                'quantity' => $request->quantity
+                'quantity' => $request->quantity,
             ]);
 
             DB::commit();
@@ -50,6 +51,7 @@ class InventoryController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
                 'message' => 'Error adding inventory item',
@@ -62,7 +64,7 @@ class InventoryController extends Controller
         DB::beginTransaction();
         try {
             $inventory_item = InventoryItem::find($request->id);
-            if (!$inventory_item) {
+            if (! $inventory_item) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Inventory item not found',
@@ -81,6 +83,7 @@ class InventoryController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Error updating inventory item',
@@ -94,7 +97,7 @@ class InventoryController extends Controller
         try {
             $inventoryItem = InventoryItem::find($id);
 
-            if (!$inventoryItem) {
+            if (! $inventoryItem) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Inventory item not found',
@@ -118,6 +121,7 @@ class InventoryController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
                 'message' => 'Error deleting inventory item',
@@ -125,19 +129,20 @@ class InventoryController extends Controller
         }
     }
 
-
     public function inventorySingleTransactionStore(Request $request)
     {
         DB::beginTransaction();
         try {
-            $inventoryItem = InventoryItem::find($request->inventory_item_id);
+            $request->validate([
+                'inventory_item_id' => 'required|exists:inventory_items,id',
+                'store_id' => 'required|exists:stores,id',
+                'transaction_type' => 'required|string|max:255',
+                'reason' => 'nullable|string|max:255',
+                'quantity' => 'required|numeric|not_in:0',
+                'transaction_date' => 'required|date',
+            ]);
 
-            if (!$inventoryItem) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Inventory item not found',
-                ], 404);
-            }
+            $inventoryItem = InventoryItem::findOrFail($request->inventory_item_id);
 
             $inventoryTransaction = InventoryTransaction::create([
                 'store_id' => $request->store_id,
@@ -145,19 +150,20 @@ class InventoryController extends Controller
                 'reason' => $request->reason,
                 'total' => 0,
                 'transaction_date' => $request->transaction_date,
+                'created_by' => auth()->id(),
             ]);
 
-            InventoryItemStore::updateOrCreate(
+            $inventoryItemStore = InventoryItemStore::updateOrCreate(
                 ['inventory_item_id' => $request->inventory_item_id, 'store_id' => $request->store_id],
-                ['quantity' => DB::raw('COALESCE(quantity, 0) + ' . $request->quantity)],
+                ['quantity' => DB::raw('COALESCE(quantity, 0) + '.(int) $request->quantity)],
             );
 
             InventoryTransactionItem::create([
                 'inventory_transaction_id' => $inventoryTransaction->id,
                 'inventory_item_id' => $request->inventory_item_id,
                 'quantity' => $request->quantity,
-                'cost' => 0,
-                'transaction_date' => $request->transaction_date
+                'cost' => $inventoryItem->cost ?? 0,
+                'transaction_date' => $request->transaction_date,
             ]);
 
             DB::commit();
@@ -169,6 +175,7 @@ class InventoryController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Error adding inventory item',
@@ -180,6 +187,7 @@ class InventoryController extends Controller
     {
         $stores = Store::all();
         $inventoryItems = InventoryItem::all();
+
         return Inertia::render('Inventory/InventoryPurchase', [
             'stores' => $stores,
             'inventory_items' => $inventoryItems,
@@ -191,28 +199,48 @@ class InventoryController extends Controller
     {
         DB::beginTransaction();
         try {
+            $request->validate([
+                'store_id' => 'required|exists:stores,id',
+                'items' => 'required|array|min:1',
+                'items.*.item.id' => 'required|exists:inventory_items,id',
+                'items.*.quantity' => 'required|numeric|not_in:0',
+                'transaction_date' => 'required|date',
+            ]);
+
             $items = json_decode($request->items, true);
+
+            if (empty($items)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No items provided',
+                ], 422);
+            }
+
             $inventoryTransaction = InventoryTransaction::create([
                 'store_id' => $request->store_id,
                 'transaction_type' => 'purchase',
                 'reason' => 'Purchase',
-                'total' => $request->total,
+                'total' => $request->total ?? 0,
                 'transaction_date' => $request->transaction_date,
+                'created_by' => auth()->id(),
             ]);
 
             foreach ($items as $item) {
                 $item_id = $item['item']['id'];
+                $quantity = (int) $item['quantity'];
+                $unitCost = (float) ($item['unitCost'] ?? 0);
+
                 InventoryItemStore::updateOrCreate(
                     ['inventory_item_id' => $item_id, 'store_id' => $request->store_id],
-                    ['quantity' => DB::raw('COALESCE(quantity, 0) + ' . $item['quantity'])],
+                    ['quantity' => DB::raw('COALESCE(quantity, 0) + '.$quantity)],
                 );
 
                 InventoryTransactionItem::create([
                     'inventory_transaction_id' => $inventoryTransaction->id,
                     'inventory_item_id' => $item_id,
-                    'quantity' => $item['quantity'],
-                    'cost' => $item['unitCost'],
-                    'transaction_date' => $request->transaction_date
+                    'quantity' => $quantity,
+                    'cost' => $unitCost,
+                    'transaction_date' => $request->transaction_date,
                 ]);
             }
 
@@ -225,6 +253,7 @@ class InventoryController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error($e);
+
             return response()->json([
                 'success' => false,
                 'message' => 'Error adding inventory item',
@@ -248,10 +277,12 @@ class InventoryController extends Controller
             );
 
         // Apply search filter
-        if ($request->has('search_query') && !empty($request->search_query)) {
+        if ($request->has('search_query') && ! empty($request->search_query)) {
             $searchTerm = $request->search_query;
-            $query->where('inventory_items.name', 'like', "%{$searchTerm}%")
-                ->orWhere('inventory_transactions.reason', 'like', "%{$searchTerm}%");
+            $query->where(function ($q) use ($searchTerm) {
+                $q->where('inventory_items.name', 'like', "%{$searchTerm}%")
+                    ->orWhere('inventory_transactions.reason', 'like', "%{$searchTerm}%");
+            });
         }
 
         $perPage = $request->input('per_page', 50);
@@ -264,5 +295,84 @@ class InventoryController extends Controller
             'inventory_log' => $inventory_log,
             'pageLabel' => 'Inventory Logs',
         ]);
+    }
+
+    public function inventoryTransfer(Request $request)
+    {
+        $request->validate([
+            'inventory_item_id' => 'required|exists:inventory_items,id',
+            'source_store_id' => 'required|exists:stores,id|different:destination_store_id',
+            'destination_store_id' => 'required|exists:stores,id',
+            'quantity' => 'required|numeric|min:0.01',
+            'reason' => 'nullable|string|max:255',
+            'transaction_date' => 'required|date',
+        ]);
+
+        $sourceStoreId = (int) $request->source_store_id;
+        $destinationStoreId = (int) $request->destination_store_id;
+        $quantity = (int) $request->quantity;
+        $inventoryItemId = (int) $request->inventory_item_id;
+
+        DB::beginTransaction();
+        try {
+            $sourceStock = InventoryItemStore::where('inventory_item_id', $inventoryItemId)
+                ->where('store_id', $sourceStoreId)
+                ->first();
+
+            if (! $sourceStock || $sourceStock->quantity < $quantity) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Insufficient stock in source store',
+                ], 422);
+            }
+
+            $destinationStock = InventoryItemStore::updateOrCreate(
+                ['inventory_item_id' => $inventoryItemId, 'store_id' => $destinationStoreId],
+                ['quantity' => DB::raw('COALESCE(quantity, 0) + '.$quantity)],
+            );
+
+            $sourceStock->quantity -= $quantity;
+            $sourceStock->save();
+
+            $inventoryTransaction = InventoryTransaction::create([
+                'store_id' => $destinationStoreId,
+                'transaction_type' => 'transfer',
+                'reason' => $request->reason ?: 'Stock transfer from store '.$sourceStoreId,
+                'total' => 0,
+                'transaction_date' => $request->transaction_date,
+                'created_by' => auth()->id(),
+            ]);
+
+            InventoryTransactionItem::create([
+                'inventory_transaction_id' => $inventoryTransaction->id,
+                'inventory_item_id' => $inventoryItemId,
+                'quantity' => -$quantity,
+                'cost' => 0,
+                'transaction_date' => $request->transaction_date,
+            ]);
+
+            InventoryTransactionItem::create([
+                'inventory_transaction_id' => $inventoryTransaction->id,
+                'inventory_item_id' => $inventoryItemId,
+                'quantity' => $quantity,
+                'cost' => 0,
+                'transaction_date' => $request->transaction_date,
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Stock transferred successfully',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error transferring stock',
+            ], 500);
+        }
     }
 }

@@ -16,6 +16,7 @@ use ZipArchive;
 class BackupController extends Controller
 {
     private const MAX_BACKUPS = 100;
+
     public function download(string $file)
     {
         $fileName = $this->sanitizeBackupName($file);
@@ -110,7 +111,7 @@ class BackupController extends Controller
     {
         $dbName = env('DB_DATABASE');
         $tables = DB::select('SHOW TABLES');
-        $tableKey = 'Tables_in_' . $dbName;
+        $tableKey = 'Tables_in_'.$dbName;
 
         $sql = '';
 
@@ -120,7 +121,7 @@ class BackupController extends Controller
             $sql .= "DROP TABLE IF EXISTS `{$tableName}`;\n";
 
             $createTable = DB::select("SHOW CREATE TABLE `{$tableName}`");
-            $sql .= $createTable[0]->{'Create Table'} . ";\n\n";
+            $sql .= $createTable[0]->{'Create Table'}.";\n\n";
 
             $rows = DB::table($tableName)->get();
             foreach ($rows as $row) {
@@ -133,11 +134,11 @@ class BackupController extends Controller
         }
 
         $timestamp = date('Y-m-d_H-i-s');
-        $zipFileName = 'StockFlowPOS-backup-' . $timestamp . '.zip';
-        $tmpZipPath = storage_path(Str::random(16) . '.zip');
-        $sqlFileName = 'database-' . $timestamp . '.sql';
+        $zipFileName = 'StockFlowPOS-backup-'.$timestamp.'.zip';
+        $tmpZipPath = storage_path(Str::random(16).'.zip');
+        $sqlFileName = 'database-'.$timestamp.'.sql';
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
         if ($zip->open($tmpZipPath, ZipArchive::CREATE) !== true) {
             abort(500, 'Unable to create backup archive.');
         }
@@ -213,25 +214,25 @@ class BackupController extends Controller
     protected function formatBytes(int $bytes): string
     {
         if ($bytes < 1024) {
-            return $bytes . ' B';
+            return $bytes.' B';
         }
 
         $units = ['KB', 'MB', 'GB', 'TB'];
         $bytes = $bytes / 1024;
         foreach ($units as $unit) {
             if ($bytes < 1024) {
-                return round($bytes, 2) . ' ' . $unit;
+                return round($bytes, 2).' '.$unit;
             }
             $bytes /= 1024;
         }
 
-        return round($bytes, 2) . ' PB';
+        return round($bytes, 2).' PB';
     }
 
     protected function addDirectoryToZip(ZipArchive $zip, string $directory, string $basePath): void
     {
         $normalizedBase = trim(str_replace('\\', '/', $basePath), '/');
-        if ($normalizedBase !== '' && $zip->locateName($normalizedBase . '/') === false) {
+        if ($normalizedBase !== '' && $zip->locateName($normalizedBase.'/') === false) {
             $zip->addEmptyDir($normalizedBase);
         }
 
@@ -250,12 +251,13 @@ class BackupController extends Controller
                 $subPath = $fileInfo->getFilename();
             }
 
-            $zipPath = $normalizedBase === '' ? $subPath : $normalizedBase . '/' . $subPath;
+            $zipPath = $normalizedBase === '' ? $subPath : $normalizedBase.'/'.$subPath;
 
             if ($fileInfo->isDir()) {
-                if ($zip->locateName($zipPath . '/') === false) {
+                if ($zip->locateName($zipPath.'/') === false) {
                     $zip->addEmptyDir($zipPath);
                 }
+
                 continue;
             }
 

@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasColumn('sale_items', 'created_by')) {
+        if (! Schema::hasColumn('sale_items', 'created_by')) {
             Schema::table('sale_items', function (Blueprint $table) {
                 $table->unsignedBigInteger('created_by')->nullable()->after('id');
             });

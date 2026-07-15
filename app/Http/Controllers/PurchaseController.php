@@ -2,22 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
 use App\Models\Contact;
-use App\Models\Store;
-use App\Models\Purchase;
-use App\Models\PurchaseItem;
 use App\Models\ProductBatch;
 use App\Models\ProductStock;
+use App\Models\Purchase;
+use App\Models\PurchaseItem;
 use App\Models\PurchaseTransaction;
-
+use App\Models\Store;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
 
 class PurchaseController extends Controller
 {
-
     public function getPurchases($filters)
     {
         $query = Purchase::query();
@@ -48,6 +46,7 @@ class PurchaseController extends Controller
         }
         $results = $query->paginate(25);
         $results->appends($filters);
+
         return $results;
     }
 
@@ -56,6 +55,7 @@ class PurchaseController extends Controller
         $filters = $request->only(['contact_id', 'start_date', 'end_date', 'status']);
         $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
         $purchases = $this->getPurchases($filters);
+
         return Inertia::render('Purchase/Purchase', [
             'purchases' => $purchases,
             'pageLabel' => 'Purchases',
@@ -67,13 +67,13 @@ class PurchaseController extends Controller
     {
         $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
         $stores = Store::select('id', 'name')->get();
-        
+
         // Get M-Pesa configuration
         $miscSettings = \App\Models\Setting::where('meta_key', 'misc_settings')->first();
         $miscSettings = json_decode($miscSettings->meta_value ?? '{}', true);
         $mpesaEnabled = ($miscSettings['mpesa_enabled'] ?? 'off') === 'on';
         $mpesaConfigured = $this->isMpesaConfigured();
-        
+
         return Inertia::render('Purchase/PurchaseForm/PurchaseForm', [
             'products' => [],
             'vendors' => $contacts,
@@ -83,7 +83,7 @@ class PurchaseController extends Controller
             'mpesa_env_configured' => $mpesaConfigured,
         ]);
     }
-    
+
     /**
      * Check if MPesa is properly configured (not just non-empty, but also not dummy values)
      */
@@ -93,47 +93,66 @@ class PurchaseController extends Controller
         $consumerSecret = config('mpesa.consumer_secret');
         $shortcode = config('mpesa.shortcode');
         $passkey = config('mpesa.passkey');
-        
-        return !empty($consumerKey) && !empty($consumerSecret) && 
-               !empty($shortcode) && !empty($passkey) &&
-               !in_array($consumerKey, ['dummy_key', 'your_consumer_key_here']) &&
-               !in_array($consumerSecret, ['dummy_secret', 'your_consumer_secret_here']) &&
-               !in_array($shortcode, ['dummy_shortcode', 'your_shortcode_here']) &&
-               !in_array($passkey, ['dummy_passkey', 'your_passkey_here']);
+
+        return ! empty($consumerKey) && ! empty($consumerSecret) &&
+               ! empty($shortcode) && ! empty($passkey) &&
+               ! in_array($consumerKey, ['dummy_key', 'your_consumer_key_here']) &&
+               ! in_array($consumerSecret, ['dummy_secret', 'your_consumer_secret_here']) &&
+               ! in_array($shortcode, ['dummy_shortcode', 'your_shortcode_here']) &&
+               ! in_array($passkey, ['dummy_passkey', 'your_passkey_here']);
     }
 
     public function store(Request $request)
     {
-        //Validate the incoming request data
         $validatedData = $request->validate([
             'store_id' => 'required|integer',
             'contact_id' => 'required|integer',
             'purchase_date' => 'required|date',
-            'net_total' => 'required|numeric',
-            'discount' => 'nullable|numeric',
-            'reference_no' => 'nullable|string',
+            'net_total' => 'required|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'reference_no' => 'nullable|string|max:255',
             'note' => 'nullable|string',
+            'cartItems' => 'required|array|min:1',
+            'cartItems.*.id' => 'required|integer',
+            'cartItems.*.batch_id' => 'nullable|integer',
+            'cartItems.*.quantity' => 'required|numeric|min:0.01',
+            'cartItems.*.price' => 'required|numeric|min:0',
+            'cartItems.*.cost' => 'required|numeric|min:0',
+            'cartItems.*.name' => 'required|string|max:255',
+            'cartItems.*.product_type' => 'required|string|max:255',
+            'cartItems.*.status' => 'required|string|max:255',
+            'cartItems.*.batch_number' => 'nullable|string|max:255',
+            'payments' => 'nullable|array',
+            'payments.*.amount' => 'required|numeric|min:0.01',
+            'payments.*.payment_method' => 'required|string|max:255',
         ]);
-        // dd($request->cartItems);
+
         DB::beginTransaction();
         try {
-            // Create a new purchase record
+            $cartItems = $validatedData['cartItems'] ?? [];
+            $payments = $validatedData['payments'] ?? [];
+
+            if (empty($cartItems)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No items in purchase cart',
+                ], 422);
+            }
+
             $purchase = Purchase::create([
-                'store_id' => $validatedData['store_id'] ?? 1,
+                'store_id' => $validatedData['store_id'],
                 'contact_id' => $validatedData['contact_id'],
                 'purchase_date' => $validatedData['purchase_date'],
-                'total_amount' => $validatedData['net_total'], //Total after discount
-                'discount' => $validatedData['discount'] ?? 0, // Optional, defaults to 0
-                'amount_paid' => $request->amount_paid ?? 0,
+                'total_amount' => $validatedData['net_total'],
+                'discount' => $validatedData['discount'] ?? 0,
+                'amount_paid' => 0,
                 'profit_amount' => $request->profit_amount ?? 0,
                 'payment_status' => $validatedData['payment_status'] ?? 'pending',
                 'status' => $validatedData['status'] ?? 'pending',
-                'reference_no' => $validatedData['reference_no'] ?? null, // Optional
-                'note' => $validatedData['note'] ?? null, // Optional
+                'reference_no' => $validatedData['reference_no'] ?? null,
+                'note' => $validatedData['note'] ?? null,
             ]);
 
-            $cartItems = $request->cartItems;
-            $payments = $request->payments;
             foreach ($cartItems as $item) {
                 $description = null;
                 $item_id = $item['id'];
@@ -143,10 +162,7 @@ class PurchaseController extends Controller
                     $description = $item['name'];
                     $item_id = null;
                     $batch_id = null;
-                }
-                // Handle new or existing product batches
-                else if ($item['status'] == 'new') {
-                    // Create a new product batch
+                } elseif ($item['status'] == 'new') {
                     $productBatch = ProductBatch::create([
                         'product_id' => $item['id'],
                         'batch_number' => $item['batch_number'],
@@ -155,10 +171,8 @@ class PurchaseController extends Controller
                         'expiry_date' => null,
                     ]);
 
-                    // Use the newly created batch's ID
                     $batch_id = $productBatch->id;
                 } else {
-                    // Retrieve the existing product batch
                     $productBatch = ProductBatch::where('batch_number', $item['batch_number'])
                         ->where('product_id', $item['id'])
                         ->where('cost', $item['cost'])
@@ -173,21 +187,18 @@ class PurchaseController extends Controller
                     }
                 }
 
-                // Create a new purchase item
                 PurchaseItem::create([
-                    'purchase_id' => $purchase->id, // Associate the purchase item with the newly created purchase
-                    'product_id' => $item_id, // Product ID (assuming you have this)
-                    'batch_id' => $batch_id, // Batch ID from the cart item
-                    'quantity' => $item['quantity'], // Quantity purchased
-                    'unit_price' => $item['price'], // Purchase price per unit
-                    'unit_cost' => $item['cost'], // Cost price per unit
-                    'purchase_date' => $purchase['purchase_date'],
+                    'purchase_id' => $purchase->id,
+                    'product_id' => $item_id,
+                    'batch_id' => $batch_id,
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['price'],
+                    'unit_cost' => $item['cost'],
+                    'purchase_date' => $purchase->purchase_date,
                     'description' => $description,
                 ]);
 
-                if ($item['product_type'] == 'simple') { //Custom product does not have stock
-
-                    // Retrieve or create the product stock using store_id and batch_id
+                if ($item['product_type'] == 'simple') {
                     $productStock = ProductStock::firstOrCreate(
                         [
                             'store_id' => $purchase->store_id,
@@ -195,11 +206,10 @@ class PurchaseController extends Controller
                             'product_id' => $item['id'],
                         ],
                         [
-                            'quantity' => 0,  // Initial quantity for new stock
+                            'quantity' => 0,
                         ]
                     );
 
-                    // Update the quantity in stock
                     $productStock->quantity += $item['quantity'];
                     $productStock->save();
                 }
@@ -212,46 +222,41 @@ class PurchaseController extends Controller
                     'store_id' => $purchase->store_id,
                     'contact_id' => $purchase->contact_id,
                     'transaction_date' => now(),
-                    'amount' => $payment['amount'], // Amount from the payment array
+                    'amount' => $payment['amount'],
                     'payment_method' => $payment['payment_method'],
                 ];
 
                 if ($payment['payment_method'] != 'Credit') {
-                    // Determine transaction type based on the payment method
                     if ($payment['payment_method'] == 'Account') {
-                        // Set transaction type to 'account' for account payments
                         $transactionData['transaction_type'] = 'account';
-                        Contact::where('id', $purchase->contact_id)->decrement('balance', $payment['amount']);
+                        Contact::where('id', $purchase->contact_id)->increment('balance', $payment['amount']);
                     } else {
-                        // Set transaction type to 'purchase' for other payment methods
                         $transactionData['transaction_type'] = 'purchase';
                     }
 
-                    // Update the total amount received
                     $purchaseAmountPaid += $payment['amount'];
-
-                    // Create the transaction
                     PurchaseTransaction::create($transactionData);
-                } else if ($payment['payment_method'] == 'Credit') {
+                } elseif ($payment['payment_method'] == 'Credit') {
                     $transactionData['transaction_type'] = 'purchase';
                     PurchaseTransaction::create($transactionData);
-                    Contact::where('id', $purchase->contact_id)->decrement('balance', $payment['amount']);
+                    Contact::where('id', $purchase->contact_id)->increment('balance', $payment['amount']);
                 }
             }
-            if ($purchaseAmountPaid >= $purchase->total_amount) $purchase->status = 'completed';
+            if ($purchaseAmountPaid >= $purchase->total_amount) {
+                $purchase->status = 'completed';
+            }
             $purchase->amount_paid = $purchaseAmountPaid;
-            $purchase->save(); //Update amount received
+            $purchase->save();
 
             DB::commit();
-            // Return a successful response
+
             return response()->json([
                 'message' => 'Purchase created successfully!',
-                'purchase' => '$purchase',
+                'purchase' => $purchase,
                 'cartItems' => $cartItems,
                 'payments' => $payments,
             ], 201);
         } catch (\Exception $e) {
-            // Rollback transaction in case of error
             DB::rollBack();
 
             Log::error('Transaction failed', [
@@ -261,8 +266,7 @@ class PurchaseController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            // Return error response
-            return response()->json(['error' => $e], 500);
+            return response()->json(['error' => $e->getMessage()], 500);
         }
     }
 }

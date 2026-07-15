@@ -11,17 +11,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('authentication_log')) {
+        if (! Schema::hasTable('authentication_log')) {
             Schema::create('authentication_log', function (Blueprint $table) {
-            $table->id();
-            $table->morphs('authenticatable');
-            $table->string('ip_address', 45)->nullable();
-            $table->text('user_agent')->nullable();
-            $table->timestamp('login_at')->nullable();
-            $table->boolean('login_successful')->default(false);
-            $table->string('location')->nullable();
-            $table->timestamp('logout_at')->nullable();
-            $table->timestamps();
+                $table->id();
+                $table->morphs('authenticatable');
+                $table->string('ip_address', 45)->nullable();
+                $table->text('user_agent')->nullable();
+                $table->timestamp('login_at')->nullable();
+                $table->boolean('login_successful')->default(false);
+                $table->string('location')->nullable();
+                $table->timestamp('logout_at')->nullable();
+                $table->timestamps();
             });
         }
     }

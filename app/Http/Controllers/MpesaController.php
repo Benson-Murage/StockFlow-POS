@@ -28,6 +28,7 @@ class MpesaController extends Controller
 
         if (! $mpesaPayment) {
             Log::warning('MPesa callback received for unknown payment', ['checkoutRequestId' => $checkoutRequestId]);
+
             return response()->json(['message' => 'Payment not found'], 404);
         }
 
@@ -43,6 +44,7 @@ class MpesaController extends Controller
         if ($resultCode !== '0') {
             $mpesaPayment->status = 'failed';
             $mpesaPayment->save();
+
             return response()->json(['message' => 'Payment failed'], 200);
         }
 
@@ -86,4 +88,3 @@ class MpesaController extends Controller
         return response()->json(['message' => 'Payment processed'], 200);
     }
 }
-

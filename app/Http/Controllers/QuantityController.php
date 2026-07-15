@@ -3,13 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\ProductBatch;
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use App\Models\QuantityAdjustment;
 use App\Models\ProductStock;
+use App\Models\QuantityAdjustment;
 use App\Models\SaleItem;
-
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class QuantityController extends Controller
 {
@@ -45,7 +44,7 @@ class QuantityController extends Controller
                     'store_id' => $validated['store_id'],
                     'batch_id' => $validated['batch_id'],
                     'quantity' => $validated['quantity'],
-                    'product_id' => $product->product_id
+                    'product_id' => $product->product_id,
                 ]);
 
                 // Since this is a new record, previous quantity will be 0
@@ -76,6 +75,7 @@ class QuantityController extends Controller
             return response()->json(['error' => $e], 500);
         }
     }
+
     public function getAdjustmentsLog($stock_id)
     {
         // Get the ProductStock to find batch_id
@@ -107,7 +107,7 @@ class QuantityController extends Controller
                 'sale_items.created_at',
                 'products.name',
                 DB::raw('0 as previous_quantity'),
-                DB::raw("CAST(-sale_items.quantity AS DECIMAL(10,2)) as adjusted_quantity"),
+                DB::raw('CAST(-sale_items.quantity AS DECIMAL(10,2)) as adjusted_quantity'),
                 DB::raw("CONCAT('Sale #', sales.invoice_number) as reason"),
                 DB::raw("'sale' as type")
             )

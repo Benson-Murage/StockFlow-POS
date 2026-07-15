@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('sales') && !Schema::hasColumn('sales', 'sale_time')) {
+        if (Schema::hasTable('sales') && ! Schema::hasColumn('sales', 'sale_time')) {
             Schema::table('sales', function (Blueprint $table) {
                 $table->time('sale_time')->nullable()->after('sale_date')->index();
             });

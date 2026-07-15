@@ -12,7 +12,7 @@ class PermissionMiddleware
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             abort(403, 'Unauthorized.');
         }
 
@@ -20,8 +20,8 @@ class PermissionMiddleware
             return $next($request);
         }
 
-        if (!$user->hasPermissionTo($permission)) {
-            abort(403, 'Unauthorized. Missing permission: ' . $permission);
+        if (! $user->hasPermissionTo($permission)) {
+            abort(403, 'Unauthorized. Missing permission: '.$permission);
         }
 
         return $next($request);

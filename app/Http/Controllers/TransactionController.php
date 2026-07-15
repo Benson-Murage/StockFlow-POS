@@ -2,18 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use App\Models\Transaction;
-use App\Models\PurchaseTransaction;
-use App\Models\Purchase;
-use App\Models\Contact;
-use App\Models\Sale;
 use App\Models\CashLog;
-
+use App\Models\Contact;
+use App\Models\Purchase;
+use App\Models\PurchaseTransaction;
+use App\Models\Sale;
+use App\Models\Transaction;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 class TransactionController extends Controller
 {
@@ -54,7 +53,7 @@ class TransactionController extends Controller
 
             $parentTransaction = Transaction::create($transactionData);
 
-            //If it has transaction id, it means, it comes from sale, if not then it's from account (from contact view)
+            // If it has transaction id, it means, it comes from sale, if not then it's from account (from contact view)
             if ($request->has('transaction_id')) {
                 $sale = Sale::where('id', $saleID)->first();
                 if ($sale) {
@@ -124,13 +123,13 @@ class TransactionController extends Controller
 
                     // Reduce remaining amount
                     $remainingAmount -= $allocationAmount;
-                } //End of foreach loop | foreach ($pendingSales as $sale)
+                } // End of foreach loop | foreach ($pendingSales as $sale)
             }
 
-
             DB::commit();
+
             return response()->json([
-                'message' => "Payment added successfully",
+                'message' => 'Payment added successfully',
             ], 200);
         } catch (\Exception $e) {
             // Rollback transaction in case of error
@@ -192,7 +191,9 @@ class TransactionController extends Controller
                     $purchase->increment('amount_paid', $amount);
 
                     // Check if the total amount received is greater than or equal to the total amount
-                    if ($purchase->amount_paid >= $purchase->total_amount) $purchase->status = 'completed';
+                    if ($purchase->amount_paid >= $purchase->total_amount) {
+                        $purchase->status = 'completed';
+                    }
 
                     // Save the changes to the Purchase record
                     $purchase->save();
@@ -208,8 +209,8 @@ class TransactionController extends Controller
                     return $purchase->total_amount - $purchase->amount_paid;
                 });
 
-                $contactBalance = $contact->balance - $amount; //We deduct amount becuase it's already updated on Parent transaction
-                $pendingPurchasesBalance = -$pendingPurchaseBalance; //We convert purchase balance to negative to calculate the pending balance
+                $contactBalance = $contact->balance - $amount; // We deduct amount becuase it's already updated on Parent transaction
+                $pendingPurchasesBalance = -$pendingPurchaseBalance; // We convert purchase balance to negative to calculate the pending balance
 
                 $openingBalance = $contactBalance - $pendingPurchasesBalance;
                 $remainingAmount = $amount + $openingBalance;
@@ -251,12 +252,13 @@ class TransactionController extends Controller
 
                     // Reduce remaining amount
                     $remainingAmount -= $allocationAmount;
-                } //End of foreach loop | foreach ($pendingPurchases as $purchase)
+                } // End of foreach loop | foreach ($pendingPurchases as $purchase)
             }
 
             DB::commit();
+
             return response()->json([
-                'message' => "Payment added successfully",
+                'message' => 'Payment added successfully',
             ], 200);
         } catch (\Exception $e) {
             // Rollback transaction in case of error
@@ -308,6 +310,7 @@ class TransactionController extends Controller
         $perPage = $filters['per_page'] ?? 100;
         $results = $query->paginate($perPage);
         $results->appends($filters);
+
         return $results;
     }
 
@@ -316,13 +319,17 @@ class TransactionController extends Controller
         $filters = $request->only(['contact_id', 'payment_method', 'start_date', 'end_date']);
         $transactions = $this->getPayments($type, $filters);
 
-        if ($type === 'sales') $contacts = Contact::select('id', 'name', 'balance')->customers()->get();
-        else $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
+        if ($type === 'sales') {
+            $contacts = Contact::select('id', 'name', 'balance')->customers()->get();
+        } else {
+            $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
+        }
 
         $contact_id = null;
-        if (isset($request->contact_id) && !empty($request->contact_id)) {
+        if (isset($request->contact_id) && ! empty($request->contact_id)) {
             $contact_id = $request->contact_id;
         }
+
         return Inertia::render('Payment/Payment', [
             'payments' => $transactions,
             'transactionType' => $type,
@@ -340,13 +347,14 @@ class TransactionController extends Controller
         $query = ($type === 'sale') ? $query->where('sales_id', $transaction_id) : $query->where('purchase_id', $transaction_id);
 
         $results = $query->get();
-        return response()->json(['payments' => $results,]);
+
+        return response()->json(['payments' => $results]);
     }
 
     public function deletePayment(Request $request, $type)
     {
         $user = Auth::user();
-        if($user->user_role!='admin'){
+        if ($user->user_role != 'admin') {
             return response()->json(['error' => 'You are not authorized to delete payment'], 403);
         }
 
@@ -368,7 +376,7 @@ class TransactionController extends Controller
 
             if ($transaction->payment_method !== 'Account') {
                 $contact = Contact::findOrFail($transaction->contact_id);
-                $contact->incrementBalance($transaction->amount*-1, $user);
+                $contact->incrementBalance($transaction->amount * -1, $user);
             }
 
             // Handle the parent transaction

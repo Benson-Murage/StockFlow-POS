@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\EmployeeBalanceLog;
 use App\Models\Employee;
+use App\Models\EmployeeBalanceLog;
 use App\Models\SalaryRecord;
 use App\Models\Store;
-use Inertia\Inertia;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
 
 class EmployeeBalanceController extends Controller
 {
@@ -18,7 +18,7 @@ class EmployeeBalanceController extends Controller
         $filters = $request->only(['employee', 'store_id', 'start_date', 'end_date']);
 
         // Set default date range to current month's start and end date if not provided
-        if (!isset($filters['start_date']) || !isset($filters['end_date'])) {
+        if (! isset($filters['start_date']) || ! isset($filters['end_date'])) {
             $filters['start_date'] = now()->startOfMonth()->toDateString();
             $filters['end_date'] = now()->endOfMonth()->toDateString();
         }
@@ -70,7 +70,7 @@ class EmployeeBalanceController extends Controller
         }
 
         $salaryRecords = $salaryRecords->get();
-        
+
         $report = [];
 
         // Add Balance Logs to the report
@@ -82,14 +82,14 @@ class EmployeeBalanceController extends Controller
                 'settled' => $log->amount < 0 ? abs($log->amount) : 0, // Negative amounts are settlements
             ];
         }
-    
+
         // Add Salary Records to the report
         foreach ($salaryRecords as $record) {
             // If the record adjusts the balance, create another record
-            if (!$record->adjusts_balance) {
+            if (! $record->adjusts_balance) {
                 $report[] = [
                     'log_date' => $record->log_date,
-                    'description' => "Balance Update: Salary", // Better description
+                    'description' => 'Balance Update: Salary', // Better description
                     'salary' => $record->settled, // Add settled amount to salary
                     'settled' => 0, // Settled is set to 0 for this record
                 ];
@@ -97,12 +97,12 @@ class EmployeeBalanceController extends Controller
 
             $report[] = [
                 'log_date' => $record->log_date,
-                'description' => $record->remarks ? $record->description . ' | ' . $record->remarks : $record->description,
+                'description' => $record->remarks ? $record->description.' | '.$record->remarks : $record->description,
                 'salary' => 0, // Salary records don't contribute to receivables
                 'settled' => $record->settled, // Settled amount for the salary
             ];
         }
-    
+
         // Sort the report by date
         usort($report, function ($a, $b) {
             return strtotime($a['log_date']) - strtotime($b['log_date']);
@@ -111,6 +111,7 @@ class EmployeeBalanceController extends Controller
         $employees = Employee::select('id', 'name')->get();
         $stores = Store::select('id', 'name')->get();
         $employee = Employee::find($filters['employee']);
+
         return Inertia::render('Employee/EmployeeReport', [
             'employees' => $employees,
             'employee' => $employee,
@@ -125,8 +126,8 @@ class EmployeeBalanceController extends Controller
         // Validate the incoming request data
         $validatedData = $request->validate([
             'employee_id' => 'required|exists:employees,id', // Ensure the employee exists
-            'amount'      => 'required|numeric',            // Balance amount
-            'description'      => 'required|string',
+            'amount' => 'required|numeric',            // Balance amount
+            'description' => 'required|string',
         ]);
 
         DB::beginTransaction();
@@ -134,8 +135,8 @@ class EmployeeBalanceController extends Controller
             // Create a new employee balance record
             EmployeeBalanceLog::create([
                 'employee_id' => $validatedData['employee_id'],
-                'amount'      => $validatedData['amount'],
-                'description'      => $validatedData['description'],
+                'amount' => $validatedData['amount'],
+                'description' => $validatedData['description'],
                 'store_id' => $request->store_id,
                 'log_date' => $request->log_date,
             ]);
@@ -156,9 +157,9 @@ class EmployeeBalanceController extends Controller
             // Log the error details
             Log::error('Balance transaction failed', [
                 'error_message' => $e->getMessage(),
-                'file'          => $e->getFile(),
-                'line'          => $e->getLine(),
-                'trace'         => $e->getTraceAsString(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
             ]);
 
             // Return error response

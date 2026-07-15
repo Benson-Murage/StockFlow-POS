@@ -18,9 +18,17 @@ class Cors
     public function handle(Request $request, Closure $next): Response
     {
         $origin = $request->headers->get('Origin');
-        
-        if ($origin && in_array($origin, $this->allowedOrigins)) {
-            header('Access-Control-Allow-Origin: ' . $origin);
+
+        $allowedOrigins = $this->allowedOrigins;
+
+        $envOrigins = env('CORS_ALLOWED_ORIGINS', '');
+        if ($envOrigins) {
+            $envOrigins = array_map('trim', explode(',', $envOrigins));
+            $allowedOrigins = array_merge($allowedOrigins, $envOrigins);
+        }
+
+        if ($origin && in_array($origin, $allowedOrigins)) {
+            header('Access-Control-Allow-Origin: '.$origin);
             header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
             header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-CSRF-TOKEN');
             header('Access-Control-Allow-Credentials: true');

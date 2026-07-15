@@ -11,11 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('users') && !Schema::hasColumn('users', 'is_active')) {
+        if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'is_active')) {
             Schema::table('users', function (Blueprint $table) {
                 $table->boolean('is_active')->default(true)->after('is_admin');
             });
-            
+
             // Set all existing users to active
             \DB::table('users')->update(['is_active' => true]);
         }
