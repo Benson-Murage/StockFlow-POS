@@ -5,14 +5,15 @@ namespace Database\Seeders;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\Employee;
+use App\Models\User;
 
 class EmployeeSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
+        $superAdmin = User::where('user_role', 'super-admin')->first();
+        $createdBy = $superAdmin ? $superAdmin->id : 1;
+
         $employees = [
             [
                 'name' => 'John Doe',
@@ -56,7 +57,8 @@ class EmployeeSeeder extends Seeder
         ];
 
         foreach ($employees as $employee) {
-            Employee::create($employee);
+            $employee['created_by'] = $createdBy;
+            \Illuminate\Support\Facades\DB::table('employees')->insert($employee);
         }
     }
 }

@@ -13,7 +13,15 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/Components/ui/chart";
 
 export default function SalesReport({ stores, report }) {
-    const [dataReport, setDataReport] = useState(report);
+    const [dataReport, setDataReport] = useState(report || {
+        total_sales: 0,
+        total_received: 0,
+        total_profit: 0,
+        cash_sale: 0,
+        cash_refund: 0,
+        cash_purchase: 0,
+        total_expenses: 0,
+    });
 
     const [searchTerms, setSearchTerms] = useState({
         start_date: dayjs().startOf("month").format("YYYY-MM-DD"),
@@ -238,9 +246,9 @@ export default function SalesReport({ stores, report }) {
                         <CardHeader>
                             <CardTitle>Sales Chart</CardTitle>
                         </CardHeader>
-                        <CardContent sx={{ height: '350px', pt: 3 }}>
-                            <ChartContainer config={{ "Total Sales": { color: "var(--chart-1)" }, "Received": { color: "var(--chart-2)" }, "Profit": { color: "var(--chart-3)" } }} className="h-full w-full">
-                                <BarChart data={[{ "Total Sales": parseFloat(dataReport.total_sales), "Received": parseFloat(dataReport.total_received), "Profit": parseFloat(dataReport.total_profit) }]} margin={{ top: 20 }}>
+                        <CardContent sx={{ minHeight: '350px', pt: 3 }}>
+                            <ChartContainer config={{ "Total Sales": { color: "var(--chart-1)" }, "Received": { color: "var(--chart-2)" }, "Profit": { color: "var(--chart-3)" } }} className="h-[250px] w-full">
+                                <BarChart data={[{ "Total Sales": parseFloat(dataReport.total_sales || 0), "Received": parseFloat(dataReport.total_received || 0), "Profit": parseFloat(dataReport.total_profit || 0) }]} margin={{ top: 20 }}>
                                     <CartesianGrid vertical={false} />
                                     <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dashed" formatter={(value) => numeral(value).format('0,0.00')} />} />
                                     <Legend verticalAlign="top" height={30} />
@@ -259,9 +267,9 @@ export default function SalesReport({ stores, report }) {
                         <CardHeader>
                             <CardTitle>Cash Flow Chart</CardTitle>
                         </CardHeader>
-                        <CardContent sx={{ height: '350px', pt: 3 }}>
-                            <ChartContainer config={{ "Cash Sale": { color: "var(--chart-1)" }, "Cash Refund": { color: "var(--chart-2)" }, "Cash Purchase": { color: "var(--chart-3)" } }} className="h-full w-full">
-                                <BarChart data={[{ "Cash Sale": parseFloat(dataReport.cash_sale), "Cash Refund": parseFloat(dataReport.cash_refund), "Cash Purchase": parseFloat(dataReport.cash_purchase) }]} margin={{ top: 20 }}>
+                        <CardContent sx={{ minHeight: '350px', pt: 3 }}>
+                            <ChartContainer config={{ "Cash Sale": { color: "var(--chart-1)" }, "Cash Refund": { color: "var(--chart-2)" }, "Cash Purchase": { color: "var(--chart-3)" } }} className="h-[250px] w-full">
+                                <BarChart data={[{ "Cash Sale": parseFloat(dataReport.cash_sale || 0), "Cash Refund": parseFloat(dataReport.cash_refund || 0), "Cash Purchase": parseFloat(dataReport.cash_purchase || 0) }]} margin={{ top: 20 }}>
                                     <CartesianGrid vertical={false} />
                                     <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dashed" formatter={(value) => numeral(value).format('0,0.00')} />} />
                                     <Legend verticalAlign="top" height={30} />
@@ -280,9 +288,9 @@ export default function SalesReport({ stores, report }) {
                         <CardHeader>
                             <CardTitle>Profit Chart</CardTitle>
                         </CardHeader>
-                        <CardContent sx={{ height: '350px', pt: 3 }}>
-                            <ChartContainer config={{ "Gross Profit": { color: "var(--chart-1)" }, "Expenses": { color: "var(--chart-2)" }, "Net Profit": { color: "var(--chart-3)" } }} className="h-full w-full">
-                                <BarChart data={[{ "Gross Profit": parseFloat(dataReport.total_profit), "Expenses": parseFloat(dataReport.total_expenses), "Net Profit": parseFloat(dataReport.total_profit) - parseFloat(dataReport.total_expenses) }]} margin={{ top: 20 }}>
+                        <CardContent sx={{ minHeight: '350px', pt: 3 }}>
+                            <ChartContainer config={{ "Gross Profit": { color: "var(--chart-1)" }, "Expenses": { color: "var(--chart-2)" }, "Net Profit": { color: "var(--chart-3)" } }} className="h-[250px] w-full">
+                                <BarChart data={[{ "Gross Profit": parseFloat(dataReport.total_profit || 0), "Expenses": parseFloat(dataReport.total_expenses || 0), "Net Profit": parseFloat((dataReport.total_profit || 0) - (dataReport.total_expenses || 0)) }]} margin={{ top: 20 }}>
                                     <CartesianGrid vertical={false} />
                                     <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="dashed" formatter={(value) => numeral(value).format('0,0.00')} />} />
                                     <Legend verticalAlign="top" height={30} />

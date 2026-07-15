@@ -22,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/Components/ui/select"
-import { usePage } from "@inertiajs/react"
 import { useCurrencyFormatter } from "@/lib/currencyFormatter"
 
 export const description = "An interactive area chart"
@@ -45,8 +44,7 @@ const chartConfig = {
   },
 }
 
-export function SalesChart() {
-  const chartData = usePage().props.data.saleChart || []
+export function SalesChart({ chartData = [] }) {
   const formatCurrency = useCurrencyFormatter()
 
   const [timeRange, setTimeRange] = React.useState("90d")
@@ -82,7 +80,7 @@ export function SalesChart() {
 
   if (!chartData || chartData.length === 0) {
     return (
-      <Card className="pt-0 w-full h-full">
+      <Card className="pt-0 w-full min-h-[300px]">
         <CardHeader className="flex items-center gap-2 space-y-0 border-b py-5 sm:flex-row">
           <div className="grid flex-1 gap-1">
             <CardTitle>SALES</CardTitle>
@@ -99,7 +97,7 @@ export function SalesChart() {
   }
 
   return (
-    <Card className="pt-0 w-full h-full">
+    <Card className="pt-0 w-full min-h-[300px]">
       <CardHeader className="flex items-center gap-2 space-y-0 border-b py-5 sm:flex-row">
         <div className="grid flex-1 gap-1">
           <CardTitle>SALES</CardTitle>
@@ -130,7 +128,7 @@ export function SalesChart() {
       <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
         <ChartContainer
           config={chartConfig}
-          className="aspect-auto h-[250px] w-full min-h-[200px] min-w-[300px]"
+          className="h-[250px] w-full min-w-[300px]"
         >
           <AreaChart data={filteredData}>
             <defs>

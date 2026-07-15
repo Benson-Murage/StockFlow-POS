@@ -3,50 +3,45 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Carbon\Carbon;
 
 class BackupDatabase extends Command
 {
     protected $signature = 'backup:database';
-    protected $description = 'Backup database to a SQL file';
+    protected $description = 'Create a database backup';
 
-    public function handle()
+    public function handle(): void
     {
-        $dbName = env('DB_DATABASE');
+        $database = env('DB_DATABASE');
         $user = env('DB_USERNAME');
         $password = env('DB_PASSWORD');
         $host = env('DB_HOST');
+        $port = env('DB_PORT', '3306');
 
-        $tables = DB::select('SHOW TABLES');
-
-        $sql = '';
-        $tableKey = 'Tables_in_' . $dbName;
-
-        foreach ($tables as $table) {
-            $tableName = $table->$tableKey;
-
-            // Drop table statement
-            $sql .= "DROP TABLE IF EXISTS `$tableName`;\n";
-
-            // Create table statement
-            $createTable = DB::select("SHOW CREATE TABLE `$tableName`");
-            $sql .= $createTable[0]->{'Create Table'} . ";\n\n";
-
-            // Insert data
-            $rows = DB::table($tableName)->get();
-            foreach ($rows as $row) {
-                $row = (array) $row;
-                $columns = implode('`,`', array_keys($row));
-                $values = implode("','", array_map(fn($v) => addslashes($v), $row));
-                $sql .= "INSERT INTO `$tableName` (`$columns`) VALUES ('$values');\n";
-            }
-            $sql .= "\n\n";
+        $backupDir = storage_path('app/backups');
+        if (!File::exists($backupDir)) {
+            File::makeDirectory($backupDir, 0755, true);
         }
 
-        $fileName = 'backups/db-backup-' . date('Y-m-d_H-i-s') . '.sql';
-        Storage::disk('local')->put($fileName, $sql);
+        $backupPath = $backupDir . '/db_' . date('Y-m-d_His') . '.sql';
+        $command = sprintf(
+            'mysqldump --user=%s --password=%s --host=%s --port=%s %s > %s 2>&1',
+            escapeshellarg($user),
+            escapeshellarg($password),
+            escapeshellarg($host),
+            escapeshellarg($port),
+            escapeshellarg($database),
+            escapeshellarg($backupPath)
+        );
 
-        $this->info("Database backup saved to storage/app/$fileName");
+        exec($command, $output, $returnCode);
+
+        if ($returnCode === 0 && File::exists($backupPath) && File::size($backupPath) > 0) {
+            $this->info('Database backup created: ' . $backupPath);
+        } else {
+            $this->error('Database backup failed.');
+        }
     }
 }

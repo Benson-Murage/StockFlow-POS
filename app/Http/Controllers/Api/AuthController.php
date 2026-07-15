@@ -37,6 +37,12 @@ class AuthController extends Controller
             ]);
         }
 
+        if (!$user->is_active) {
+            throw ValidationException::withMessages([
+                'email' => ['Your account has been deactivated.'],
+            ]);
+        }
+
         $deviceName = $request->input('device_name') ?: 'infopos-mobile';
 
         // Create Sanctum token

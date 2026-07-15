@@ -92,4 +92,26 @@ class StoreController extends Controller
         return response()->json(['message' => 'Store ID updated successfully.']);
     }
 
+    public function destroy($id)
+    {
+        $store = Store::findOrFail($id);
+
+        // Prevent deleting the currently selected store
+        if (session('store_id') == $id) {
+            return Redirect::route('store')->with('error', 'Cannot delete the currently selected store. Please select another store first.');
+        }
+
+        // Check if store has related records
+        $hasSales = \App\Models\Sale::where('store_id', $id)->exists();
+        $hasProducts = \App\Models\ProductStock::where('store_id', $id)->exists();
+        $hasUsers = \App\Models\User::where('store_id', $id)->exists();
+
+        if ($hasSales || $hasProducts || $hasUsers) {
+            return Redirect::route('store')->with('error', 'Cannot delete this store because it has related records (sales, products, or users).');
+        }
+
+        $store->delete();
+
+        return Redirect::route('store')->with('success', 'Store deleted successfully!');
+    }
 }

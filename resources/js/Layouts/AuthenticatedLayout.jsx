@@ -41,6 +41,7 @@ import ExpandMore from "@mui/icons-material/ExpandMore";
 import BadgeIcon from "@mui/icons-material/Badge";
 import ReceiptIcon from '@mui/icons-material/Receipt';
 import PermMediaIcon from '@mui/icons-material/PermMedia';
+import HistoryIcon from '@mui/icons-material/History';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMoneyCheck, faFileInvoice, faBoxesStacked, faPercent } from "@fortawesome/free-solid-svg-icons";
 import stockflowposLogo from "@/stockflowpos.png";
@@ -373,7 +374,7 @@ function AuthenticatedLayout({ header, children, ...props }) {
                     open={open}
                     selected={isSelected("/profile")}
                 />
-                {user.user_role == "admin" && (
+                {(user.user_role == "admin" || user.user_role == "super-admin") && (
                     <>
                         <ListItemButton onClick={handleCollapse}>
                             <ListItemIcon>
@@ -389,7 +390,6 @@ function AuthenticatedLayout({ header, children, ...props }) {
                                     icon={null}
                                     label="All"
                                     open={open}
-                                    // sx={{ pl: 5 }}
                                     selected={isSelected("/users")}
                                 />
                                 <NavItem
@@ -397,9 +397,17 @@ function AuthenticatedLayout({ header, children, ...props }) {
                                     icon={null}
                                     label="User Role"
                                     open={open}
-                                    // sx={{ pl: 5 }}
                                     selected={isSelected("/user/role")}
                                 />
+                                {user.user_role == "super-admin" && (
+                                    <NavItem
+                                        href="/audit-log"
+                                        icon={null}
+                                        label="Audit Log"
+                                        open={open}
+                                        selected={isSelected("/audit-log")}
+                                    />
+                                )}
                             </List>
                         </Collapse>
                     </>

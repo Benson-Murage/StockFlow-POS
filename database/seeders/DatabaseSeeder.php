@@ -28,7 +28,7 @@ class DatabaseSeeder extends Seeder
 
         $superAdminRole = Role::firstOrCreate(['name' => 'super-admin']);
         $adminRole = Role::firstOrCreate(['name' => 'admin']);
-        $userRole = Role::firstOrCreate(['name' => 'user']);
+        $cashierRole = Role::firstOrCreate(['name' => 'cashier']);
 
         $permissions = [
             'pos',
@@ -51,6 +51,8 @@ class DatabaseSeeder extends Seeder
             'payroll',
             'media',
             'settings',
+            'users',
+            'audit',
         ];
 
         foreach ($permissions as $permission) {
@@ -79,6 +81,8 @@ class DatabaseSeeder extends Seeder
             'payroll',
             'media',
             'settings',
+            'users',
+            'audit',
         ];
         $adminRole->givePermissionTo($adminPermissions);
 
@@ -86,28 +90,59 @@ class DatabaseSeeder extends Seeder
             'products',
             'pos'
         ];
-        $userRole->givePermissionTo($userPermissions);
-        // Cleanup before inserting (idempotent seeding)
-        User::where('user_name', 'master')->delete();
-        User::where('user_name', 'admin')->delete();
-        $superAdmin=User::create([
-            'name' => 'Admin',
-            'user_name'=>'master',
-            'user_role'=>'super-admin',
-            'email' => 'master@infomax.lk',
-            'store_id' => 1,
-            'password' => Hash::make('superadmin'),
-        ]);
+        $cashierRole->givePermissionTo($userPermissions);
+        // Create or update admin users without resetting passwords if they exist
+        $masterPassword = env('SEEDER_MASTER_PASSWORD', 'admin123');
+        $adminPassword = env('SEEDER_ADMIN_PASSWORD', 'admin123');
+        $userPassword = env('SEEDER_USER_PASSWORD', 'admin123');
+        
+        $superAdmin = User::updateOrCreate(
+            ['email' => 'super.admin@stockflow.com'],
+            [
+                'name' => 'Super Admin',
+                'user_name' => 'superadmin',
+                'user_role' => 'super-admin',
+                'store_id' => 1,
+                'password' => Hash::make($masterPassword),
+            ]
+        );
         $superAdmin->assignRole($superAdminRole);
-        $admin=User::create([
-            'name' => 'Admin',
-            'user_name'=>'admin',
-            'user_role'=>'admin',
-            'email' => 'admin@infomax.lk',
-            'store_id' => 1,
-            'password' => Hash::make('admin'),
-        ]);
+        
+        $admin = User::updateOrCreate(
+            ['email' => 'admin@stockflow.com'],
+            [
+                'name' => 'Admin',
+                'user_name' => 'admin',
+                'user_role' => 'admin',
+                'store_id' => 1,
+                'password' => Hash::make($adminPassword),
+            ]
+        );
         $admin->assignRole($adminRole);
+        
+        $user = User::updateOrCreate(
+            ['email' => 'user@stockflow.com'],
+            [
+                'name' => 'User',
+                'user_name' => 'user',
+                'user_role' => 'cashier',
+                'store_id' => 1,
+                'password' => Hash::make($userPassword),
+            ]
+        );
+        $user->assignRole($cashierRole);
+        
+        // Log generated credentials for initial setup
+        if (env('APP_ENV') === 'local') {
+            logger()->info('Seeder credentials generated', [
+                'superadmin_email' => 'super.admin@stockflow.com',
+                'superadmin_password' => $masterPassword,
+                'admin_email' => 'admin@stockflow.com',
+                'admin_password' => $adminPassword,
+                'user_email' => 'user@stockflow.com',
+                'user_password' => $userPassword,
+            ]);
+        }
 
         $this->call([
             ContactSeeder::class,

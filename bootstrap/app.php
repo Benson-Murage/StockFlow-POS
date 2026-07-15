@@ -20,6 +20,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Register middleware aliases
         $middleware->alias([
             'check.installed' => \App\Http\Middleware\CheckInstalled::class,
+            'superadmin' => \App\Http\Middleware\IsSuperAdmin::class,
+            'permission' => \App\Http\Middleware\PermissionMiddleware::class,
+            'cors' => \App\Http\Middleware\Cors::class,
         ]);
 
         // Exclude API routes from CSRF (offline-first sync)

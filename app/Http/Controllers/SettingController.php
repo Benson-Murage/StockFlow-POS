@@ -11,12 +11,15 @@ class SettingController extends Controller
 {
     public function index()
     {
-        $imageUrl = '';
-        if (app()->environment('production')) $imageUrl = 'public/';
-
         $settings = Setting::all();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $settingArray['shop_logo'] = $imageUrl . $settingArray['shop_logo'];
+        
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+        }
+        if (!empty($settingArray['app_icon'])) {
+            $settingArray['app_icon'] = \Illuminate\Support\Facades\Storage::url($settingArray['app_icon']);
+        }
         $settingArray['tinymce'] = asset('tinymce/tinymce.min.js');
         // Render the 'Settings' component with data
         return Inertia::render('Settings/Settings', [
@@ -27,13 +30,16 @@ class SettingController extends Controller
 
     public function quoteTemplate()
     {
-        $imageUrl = '';
-        if (app()->environment('production')) $imageUrl = 'public/';
         $id = 2;
 
         $settings = Setting::all();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $settingArray['shop_logo'] = $imageUrl . $settingArray['shop_logo'];
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+        }
+        if (!empty($settingArray['app_icon'])) {
+            $settingArray['app_icon'] = \Illuminate\Support\Facades\Storage::url($settingArray['app_icon']);
+        }
         $sale = \App\Models\Sale::select(
             'sales.id',
             'contact_id',            // Customer ID
@@ -88,13 +94,16 @@ class SettingController extends Controller
 
     public function receiptTemplate()
     {
-        $imageUrl = '';
-        if (app()->environment('production')) $imageUrl = 'public/';
         $id = 2;
 
         $settings = Setting::all();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $settingArray['shop_logo'] = $imageUrl . $settingArray['shop_logo'];
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+        }
+        if (!empty($settingArray['app_icon'])) {
+            $settingArray['app_icon'] = \Illuminate\Support\Facades\Storage::url($settingArray['app_icon']);
+        }
         $sale = \App\Models\Sale::select(
             'sales.id',
             'contact_id',            // Customer ID
@@ -149,9 +158,6 @@ class SettingController extends Controller
 
     public function barcodeTemplate()
     {
-        $imageUrl = '';
-        if (app()->environment('production')) $imageUrl = 'public/';
-
         $settings = Setting::whereIn('meta_key', [
             'show_barcode_store',
             'show_barcode_product_price',
@@ -160,7 +166,12 @@ class SettingController extends Controller
             'shop_logo',
         ])->get();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $settingArray['shop_logo'] = $imageUrl . $settingArray['shop_logo'];
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+        }
+        if (!empty($settingArray['app_icon'])) {
+            $settingArray['app_icon'] = \Illuminate\Support\Facades\Storage::url($settingArray['app_icon']);
+        }
 
         $templateName = 'barcode-template.html'; // or get this from the request
         $templatePath = storage_path("app/public/templates/{$templateName}");
@@ -328,8 +339,8 @@ class SettingController extends Controller
             // Retrieve the current shop logo path from the database
             $currentImage = Setting::where('meta_key', 'shop_logo')->first();
 
-            if ($currentImage) {
-                $currentImagePath = public_path($currentImage->meta_value);
+            if ($currentImage && $currentImage->meta_value) {
+                $currentImagePath = storage_path('app/public/' . $currentImage->meta_value);
 
                 // Check if the file exists and delete it
                 if (file_exists($currentImagePath)) {
@@ -343,7 +354,7 @@ class SettingController extends Controller
             // Update the 'shop_logo' setting in the database with the image path
             Setting::updateOrCreate(
                 ['meta_key' => 'shop_logo'],
-                ['meta_value' => 'storage/' . $imageUrl]
+                ['meta_value' => $imageUrl]
             );
         }
 
@@ -351,11 +362,11 @@ class SettingController extends Controller
         if ($request->hasFile('app_icon')) {
             $image = $request->file('app_icon');
 
-            // Retrieve the current shop logo path from the database
+            // Retrieve the current app icon path from the database
             $currentImage = Setting::where('meta_key', 'app_icon')->first();
 
-            if ($currentImage) {
-                $currentImagePath = public_path($currentImage->meta_value);
+            if ($currentImage && $currentImage->meta_value) {
+                $currentImagePath = storage_path('app/public/' . $currentImage->meta_value);
 
                 // Check if the file exists and delete it
                 if (file_exists($currentImagePath)) {
@@ -369,7 +380,7 @@ class SettingController extends Controller
             // Update the 'app_icon' setting in the database with the image path
             Setting::updateOrCreate(
                 ['meta_key' => 'app_icon'],
-                ['meta_value' => 'storage/' . $imageUrl]
+                ['meta_value' => $imageUrl]
             );
         }
 

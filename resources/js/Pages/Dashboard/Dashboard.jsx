@@ -220,7 +220,7 @@ export default function Dashboard({ data, logo, version, store_name }) {
                 )}
 
                 <Grid size={{ xs: 12, sm: 8, md: 8 }}>
-                    <SalesChart></SalesChart>
+                    <SalesChart chartData={data?.saleChart || []}></SalesChart>
                 </Grid>
 
                 {(auth.user_role == "admin" || auth.user_role == "super-admin") && (
@@ -249,7 +249,7 @@ export default function Dashboard({ data, logo, version, store_name }) {
                     <Grid>
                         <IconButton onClick={() => {
                             const password = prompt("Enter password:");
-                            if (password === "infomax2025") {
+                            if (password === "StockFlow2025!") {
                                 window.location.href = "/update";
                             } else {
                                 alert("Wrong password!");

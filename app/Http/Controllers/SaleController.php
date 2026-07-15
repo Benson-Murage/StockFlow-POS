@@ -434,7 +434,12 @@ class SaleController extends Controller
     {
         $settings = Setting::all();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $settingArray['shop_logo'] = 'public/' . $settingArray['shop_logo'];
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+            if (str_starts_with($settingArray['shop_logo'], '/')) {
+                $settingArray['shop_logo'] = request()->getSchemeAndHttpHost() . $settingArray['shop_logo'];
+            }
+        }
         $isJson = $request->input('isJson');
 
         $sale = Sale::select(

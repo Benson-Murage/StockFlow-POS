@@ -3,6 +3,44 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Touch optimizations for POS */
+* {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+html {
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  touch-action: manipulation;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Prevent double-tap zoom on interactive elements */
+button, [role="button"], .MuiButtonBase-root {
+  touch-action: manipulation;
+}
+
+/* Improve touch scrolling */
+.MuiDataGrid-root {
+  touch-action: pan-y;
+}
+
+/* Ensure minimum touch target size */
+.MuiIconButton-root {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+/* POS-specific: prevent zoom on barcode input focus */
+input[type="text"], input[type="number"], input[type="search"] {
+  font-size: 16px !important; /* Prevents iOS zoom on focus */
+}
+
 [type='text']:focus,
 input:where(:not([type])):focus,
 [type='email']:focus,

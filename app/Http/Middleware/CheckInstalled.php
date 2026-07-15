@@ -18,8 +18,11 @@ class CheckInstalled
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Skip check for installer routes (already public)
+        // Block installer routes if system is already installed
         if ($request->routeIs('installer.*')) {
+            if (File::exists(storage_path('installed'))) {
+                abort(404);
+            }
             return $next($request);
         }
 

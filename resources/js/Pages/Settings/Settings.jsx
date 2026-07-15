@@ -208,14 +208,16 @@ export default function Setting({ settings }) {
     const handleSubmit = (event) => {
         event.preventDefault();
         const submittedFormData = new FormData(event.currentTarget);
-        const formJson = Object.fromEntries(submittedFormData.entries());
-
-        if (formJson.setting_type === 'barcode') {
+        
+        // Check setting_type without converting entire FormData
+        const settingType = submittedFormData.get('setting_type');
+        
+        if (settingType === 'barcode') {
             const barcodeSettingsObject = Object.fromEntries(barcodeSettings);
-            formJson.barcodeSettings = JSON.stringify(barcodeSettingsObject);
+            submittedFormData.set('barcodeSettings', JSON.stringify(barcodeSettingsObject));
         }
 
-        axios.post('/settings-update', formJson, {
+        axios.post('/settings-update', submittedFormData, {
             headers: {
                 'Content-Type': 'multipart/form-data'
             }
@@ -229,10 +231,11 @@ export default function Setting({ settings }) {
                     timer: 2000,
                     timerProgressBar: true,
                 });
+                // Refresh settings from server
+                window.location.reload();
             })
             .catch((error) => {
                 console.error("Submission failed with errors:", error);
-                console.log(formJson);
             });
     };
 

@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import { Head, usePage } from "@inertiajs/react";
 import Grid from "@mui/material/Grid";
-import { Button, Box } from "@mui/material";
+import { Button, Box, IconButton } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import Typography from "@mui/material/Typography";
 import Card from "@mui/material/Card";
@@ -16,7 +16,7 @@ import Swal from "sweetalert2";
 import { DataGrid, GridToolbar } from "@mui/x-data-grid";
 
 import FormDialog from "./Partial/FormDialog";
-import { Container } from "postcss";
+import DeleteIcon from "@mui/icons-material/HighlightOff";
 
 export default function Store({ stores, current_store_id, message }) {
     const auth = usePage().props.auth.user;
@@ -99,6 +99,41 @@ export default function Store({ stores, current_store_id, message }) {
         }
     };
 
+    const deleteStore = async (storeId) => {
+        try {
+            await Swal.fire({
+                title: "Are you sure?",
+                text: "You won't be able to revert this!",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonColor: "#d33",
+                cancelButtonColor: "#3085d6",
+                confirmButtonText: "Yes, delete it!",
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    axios.post(`/store/${storeId}/delete`).then((response) => {
+                        Swal.fire({
+                            title: "Deleted!",
+                            text: response.data.message || "Store has been deleted.",
+                            icon: "success",
+                            timer: 1500,
+                            showConfirmButton: false,
+                        });
+                        router.reload({ only: ["stores"] });
+                    }).catch((error) => {
+                        Swal.fire({
+                            title: "Error!",
+                            text: error.response?.data?.message || "Failed to delete store.",
+                            icon: "error",
+                        });
+                    });
+                }
+            });
+        } catch (error) {
+            console.error("Error deleting store:", error);
+        }
+    };
+
     useEffect(() => {
         if (current_store_id == null) {
             Swal.fire({
@@ -168,30 +203,25 @@ export default function Store({ stores, current_store_id, message }) {
                             </Typography>
                         </CardContent>
 
-                        <CardActions>
+                        <CardActions sx={{ justifyContent: 'space-between' }}>
                             <Button
-                                onClick={
-                                    store.id === current_store_id
-                                        ? undefined
-                                        : () => changeSelectedStore(store.id)
-                                }
-                                variant={
-                                    store.id === current_store_id
-                                        ? "contained"
-                                        : "text"
-                                }
-                                color={
-                                    store.id === current_store_id
-                                        ? "success"
-                                        : "primary"
-                                }
+                                onClick={() => handleEdit(store)}
+                                variant="text"
+                                color="primary"
                                 sx={{ fontWeight: "bold" }}
-                                fullWidth
                             >
-                                {store.id === current_store_id
-                                    ? "Selected"
-                                    : "Select"}
+                                Edit
                             </Button>
+                            <Box>
+                                <IconButton
+                                    onClick={() => deleteStore(store.id)}
+                                    color="error"
+                                    title="Delete Store"
+                                    disabled={store.id === current_store_id}
+                                >
+                                    <DeleteIcon />
+                                </IconButton>
+                            </Box>
                         </CardActions>
                     </Card>
                     </Grid>

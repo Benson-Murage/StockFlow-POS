@@ -648,9 +648,6 @@ class ProductController extends Controller
 
     public function getBarcode($batch_id)
     {
-        $imageUrl = '';
-        if (app()->environment('production')) $imageUrl = 'public/';
-
         $product = ProductBatch::select('products.name', 'products.barcode', 'product_batches.price', 'product_batches.discount', 'product_batches.discount_percentage')
             ->join('products', 'product_batches.product_id', '=', 'products.id')
             ->where('product_batches.id', $batch_id)
@@ -664,7 +661,9 @@ class ProductController extends Controller
             'shop_logo',
         ])->get();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $settingArray['shop_logo'] = $imageUrl . $settingArray['shop_logo'];
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+        }
 
         $templateName = 'barcode-template.html'; // or get this from the request
         $templatePath = storage_path("app/public/templates/{$templateName}");

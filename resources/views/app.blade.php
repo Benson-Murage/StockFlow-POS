@@ -5,7 +5,10 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <!-- <link rel="icon" type="image/x-icon" href="{{asset('stockflowpos-icon.png')}}"> -->
-        <link rel="icon" type="image/x-icon" href="{{ asset('' . \App\Models\Setting::where('meta_key', 'app_icon')->value('meta_value') ?? 'stockflowpos-icon.png') }}">
+        @php
+            $appIcon = \App\Models\Setting::where('meta_key', 'app_icon')->value('meta_value');
+        @endphp
+        <link rel="icon" type="image/x-icon" href="{{ $appIcon ? \Illuminate\Support\Facades\Storage::url($appIcon) : asset('stockflowpos-icon.png') }}">
         <title inertia>{{ config('app.name', 'StockFlowPOS') }}</title>
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

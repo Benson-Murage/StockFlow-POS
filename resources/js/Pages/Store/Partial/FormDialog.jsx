@@ -9,6 +9,8 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Swal from 'sweetalert2';
 import {  Grid } from '@mui/material';
+import DeleteIcon from '@mui/icons-material/HighlightOff';
+import axios from 'axios';
 
 export default function FormDialog({ open, handleClose, store }) {
 
@@ -162,6 +164,45 @@ export default function FormDialog({ open, handleClose, store }) {
           </Grid>
         </DialogContent>
         <DialogActions>
+          {store && (
+            <Button
+              onClick={() => {
+                Swal.fire({
+                  title: 'Are you sure?',
+                  text: "You won't be able to revert this!",
+                  icon: 'warning',
+                  showCancelButton: true,
+                  confirmButtonColor: '#d33',
+                  cancelButtonColor: '#3085d6',
+                  confirmButtonText: 'Yes, delete it!',
+                }).then((result) => {
+                  if (result.isConfirmed) {
+                    axios.post(`/store/${store.id}/delete`).then((response) => {
+                      Swal.fire({
+                        title: 'Deleted!',
+                        text: response.data.message || 'Store has been deleted.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false,
+                      });
+                      handleClose();
+                      router.reload({ only: ['stores'] });
+                    }).catch((error) => {
+                      Swal.fire({
+                        title: 'Error!',
+                        text: error.response?.data?.message || 'Failed to delete store.',
+                        icon: 'error',
+                      });
+                    });
+                  }
+                });
+              }}
+              color="error"
+              startIcon={<DeleteIcon />}
+            >
+              DELETE
+            </Button>
+          )}
           <Button onClick={handleClose}>Cancel</Button>
           <Button type="submit">SAVE</Button>
         </DialogActions>

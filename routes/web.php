@@ -35,6 +35,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DevDatabaseController;
 use App\Http\Controllers\ChargeController;
 use App\Http\Controllers\SyncController;
+use App\Http\Controllers\AuditController;
 
 // Installer routes (must be before auth routes)
 require __DIR__ . '/installer.php';
@@ -65,10 +66,10 @@ Route::get('/api/sales/{sale}/status', [SaleController::class, 'getStatus'])->na
 Route::get('/api/sales/{sale}/receipt', [SaleController::class, 'getReceipt'])->name('sales.receipt.api');
 
 Route::get('/version', [UpgradeController::class, 'checkVersion']);
-Route::post('/api/application-update', [UpgradeController::class, 'applicationUpdate']);
-
-// V2 Update routes (migration-based)
-Route::post('/api/application-update-v2', [UpgradeController::class, 'applicationUpdateV2']);
+Route::middleware(['auth', 'superadmin'])->group(function () {
+    Route::post('/api/application-update', [UpgradeController::class, 'applicationUpdate']);
+    Route::post('/api/application-update-v2', [UpgradeController::class, 'applicationUpdateV2']);
+});
 
 Route::match(['get', 'post'], '/automation/backup/run', [BackupController::class, 'automation'])
     ->middleware('throttle:5,1')
@@ -91,9 +92,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/dashboard/summary', [DashboardController::class, 'getDashboardSummary'])->name('dashboard.summary');
     Route::post('/dashboard/sold-items-summary', [DashboardController::class, 'getSoldItemsSummary']);
 
+    Route::middleware('superadmin')->group(function () {
+        Route::get('/audit-log', [AuditController::class, 'index'])->name('audit.index');
+        Route::get('/audit-log/export', [AuditController::class, 'export'])->name('audit.export');
+    });
+
     Route::get('/stores', [StoreController::class, 'index'])->name('store');
     Route::post('/store', [StoreController::class, 'store']);
     Route::post('/store/{id}', [StoreController::class, 'update']);
+    Route::post('/store/{id}/delete', [StoreController::class, 'destroy'])->name('store.destroy');
     Route::post('/change-store', [StoreController::class, 'changeSelectedStore'])->name('change.store');
 
     Route::get('/collections', [CollectionController::class, 'index'])->name('collection');
@@ -190,13 +197,15 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/employee-balance', [EmployeeBalanceController::class, 'store']);
     Route::get('/employee-balance-log', [EmployeeBalanceController::class, 'balanceLog']);
 
-    Route::get('/users', [UserController::class, 'index'])->name('users.index');
-    Route::post('/user', [UserController::class, 'store'])->name('user.store');
-    Route::get('/user/role', [UserController::class, 'userRole'])->name('user.role');
-    Route::post('/user/role', [UserController::class, 'storeRole'])->name('user.storeRole');
-    Route::post('/user/{roleId}/role', [UserController::class, 'updateRole'])->name('user.updateRole');
-    Route::post('/user/{id}', [UserController::class, 'update'])->name('user.update');
-    Route::post('/users/{id}/deactivate', [UserController::class, 'userDeactivate'])->name('user.deactivate');
+    Route::middleware('permission:users')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users.index');
+        Route::post('/user', [UserController::class, 'store'])->name('user.store');
+        Route::get('/user/role', [UserController::class, 'userRole'])->name('user.role');
+        Route::post('/user/role', [UserController::class, 'storeRole'])->name('user.storeRole');
+        Route::post('/user/{roleId}/role', [UserController::class, 'updateRole'])->name('user.updateRole');
+        Route::post('/user/{id}', [UserController::class, 'update'])->name('user.update');
+        Route::post('/users/{id}/deactivate', [UserController::class, 'userDeactivate'])->name('user.deactivate');
+    });
 
     // Route::get('reports/daily',[ReportController::class, 'getDailyReport'])->name('reports.daily');
     Route::get('reports/dailycash', [ReportController::class, 'getDailyCashReport'])->name('reports.dailycash');
@@ -216,18 +225,20 @@ Route::middleware(['auth'])->group(function () {
         return 'Linked with storage';
     });
 
-    // Maintenance Routes
-    Route::get('/maintenance', [UpgradeController::class, 'showMaintenance'])->name('maintenance.index');
-    Route::post('/upload-v2', [UpgradeController::class, 'handleUploadV2'])->name('maintenance.upload');
-Route::get('/update', [UpgradeController::class, 'showUploadForm'])->name('upload.form');
-    Route::post('/upload', [UpgradeController::class, 'handleUpload'])->name('upload.handle');
-    
-    // Database Management Routes
-    Route::get('/api/maintenance/database/tables', [UpgradeController::class, 'getDatabaseTables']);
-    Route::get('/api/maintenance/database/migrations', [UpgradeController::class, 'getMigrationStatus']);
-    Route::post('/api/maintenance/database/migrate', [UpgradeController::class, 'runMigrations']);
-    Route::post('/api/maintenance/database/seed', [UpgradeController::class, 'runSeeders']);
-    Route::get('/api/maintenance/database/backup', [UpgradeController::class, 'backupDatabase']);
+    // Maintenance Routes (super-admin only)
+    Route::middleware('superadmin')->group(function () {
+        Route::get('/maintenance', [UpgradeController::class, 'showMaintenance'])->name('maintenance.index');
+        Route::post('/upload-v2', [UpgradeController::class, 'handleUploadV2'])->name('maintenance.upload');
+        Route::get('/update', [UpgradeController::class, 'showUploadForm'])->name('upload.form');
+        Route::post('/upload', [UpgradeController::class, 'handleUpload'])->name('upload.handle');
+        
+        // Database Management Routes
+        Route::get('/api/maintenance/database/tables', [UpgradeController::class, 'getDatabaseTables']);
+        Route::get('/api/maintenance/database/migrations', [UpgradeController::class, 'getMigrationStatus']);
+        Route::post('/api/maintenance/database/migrate', [UpgradeController::class, 'runMigrations']);
+        Route::post('/api/maintenance/database/seed', [UpgradeController::class, 'runSeeders']);
+        Route::get('/api/maintenance/database/backup', [UpgradeController::class, 'backupDatabase']);
+    });
 
     Route::get('/media', [MediaController::class, 'index']);
     Route::get('/migrate-images', [MediaController::class, 'migrateImages']);

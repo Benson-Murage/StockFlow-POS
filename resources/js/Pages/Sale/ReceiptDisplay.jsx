@@ -39,17 +39,30 @@ export function ReceiptDisplay({
     const contentRef = useRef(null);
     const reactToPrintFn = useReactToPrint({ contentRef });
     const [receiptNo, setReceiptNo] = useState(sale ? ' ' + sale.sale_prefix + "/" + sale.invoice_number : '');
+    const [logoLoaded, setLogoLoaded] = useState(false);
     const formatCurrency = useCurrencyFormatter();
+
+    // Preload logo image before printing
+    useEffect(() => {
+        if (settings?.shop_logo && settings.shop_logo !== 'public/') {
+            const img = new Image();
+            img.onload = () => setLogoLoaded(true);
+            img.onerror = () => setLogoLoaded(true);
+            img.src = settings.shop_logo;
+        } else {
+            setLogoLoaded(true);
+        }
+    }, [settings?.shop_logo]);
 
     // Auto-trigger print when component mounts if enabled
     useEffect(() => {
-        if (autoTriggerPrint && contentRef.current) {
+        if (autoTriggerPrint && contentRef.current && logoLoaded) {
             const timer = setTimeout(() => {
                 reactToPrintFn();
             }, 300);
             return () => clearTimeout(timer);
         }
-    }, [autoTriggerPrint, reactToPrintFn]);
+    }, [autoTriggerPrint, reactToPrintFn, logoLoaded]);
 
     const handleWhatsAppShare = () => {
         const currentUrl = window.location.href;
@@ -220,16 +233,14 @@ export function ReceiptDisplay({
                 >
                     <ReceiptPrintContainer square={false}>
                         <Box className="flex justify-center items-center mt-0 flex-col">
-                            <Card sx={{ width: 160, boxShadow: 0 }}>
-                                <CardMedia
-                                    component="img"
-                                    image={
-                                        window.location.origin +
-                                        "/" +
-                                        settings.shop_logo
-                                    }
-                                />
-                            </Card>
+                            {settings.shop_logo && settings.shop_logo !== 'public/' && (
+                                <Card sx={{ width: 160, boxShadow: 0 }}>
+                                    <CardMedia
+                                        component="img"
+                                        image={settings.shop_logo}
+                                    />
+                                </Card>
+                            )}
                             {settings.show_receipt_shop_name == 1 && (
                                 <Typography
                                     variant="h5"

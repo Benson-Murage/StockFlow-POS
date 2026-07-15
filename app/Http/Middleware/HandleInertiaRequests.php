@@ -35,8 +35,8 @@ class HandleInertiaRequests extends Middleware
         $permissions = collect();
         if ($request->user()) {
             $user = $request->user();
-            $role = Role::where('name',$user->user_role)->first();
-            $permissions = $role->permissions;
+            $role = $user->user_role ? Role::where('name', $user->user_role)->first() : null;
+            $permissions = $role ? $role->permissions : collect();
         }
 
         try {

@@ -11,6 +11,39 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Blade;
 use App\Models\Setting;
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\Purchase;
+use App\Models\PurchaseItem;
+use App\Models\PurchaseTransaction;
+use App\Models\Product;
+use App\Models\ProductBatch;
+use App\Models\ProductStock;
+use App\Models\Contact;
+use App\Models\Employee;
+use App\Models\SalaryRecord;
+use App\Models\EmployeeBalanceLog;
+use App\Models\Expense;
+use App\Models\CashLog;
+use App\Models\Transaction;
+use App\Models\Cheque;
+use App\Models\Quotation;
+use App\Models\QuotationItem;
+use App\Models\InventoryItem;
+use App\Models\InventoryTransaction;
+use App\Models\InventoryTransactionItem;
+use App\Models\InventoryItemStore;
+use App\Models\Store;
+use App\Models\MpesaPayment;
+use App\Models\Collection;
+use App\Models\LoyaltyPointTransaction;
+use App\Models\QuantityAdjustment;
+use App\Models\ReloadAndBillMeta;
+use App\Models\SaleTemplate;
+use App\Models\Attachment;
+use App\Observers\AuditObserver;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -39,6 +72,41 @@ class AppServiceProvider extends ServiceProvider
             $user = Auth::user();
             return $user && $user->hasRole('super-admin');
         });
+
+        // Register audit observers for all critical models
+        if (Schema::hasTable('audit_logs')) {
+            User::observe(AuditObserver::class);
+            Sale::observe(AuditObserver::class);
+            SaleItem::observe(AuditObserver::class);
+            Purchase::observe(AuditObserver::class);
+            PurchaseItem::observe(AuditObserver::class);
+            PurchaseTransaction::observe(AuditObserver::class);
+            Product::observe(AuditObserver::class);
+            ProductBatch::observe(AuditObserver::class);
+            ProductStock::observe(AuditObserver::class);
+            Contact::observe(AuditObserver::class);
+            Employee::observe(AuditObserver::class);
+            SalaryRecord::observe(AuditObserver::class);
+            EmployeeBalanceLog::observe(AuditObserver::class);
+            Expense::observe(AuditObserver::class);
+            CashLog::observe(AuditObserver::class);
+            Transaction::observe(AuditObserver::class);
+            Cheque::observe(AuditObserver::class);
+            Quotation::observe(AuditObserver::class);
+            QuotationItem::observe(AuditObserver::class);
+            InventoryItem::observe(AuditObserver::class);
+            InventoryTransaction::observe(AuditObserver::class);
+            InventoryTransactionItem::observe(AuditObserver::class);
+            InventoryItemStore::observe(AuditObserver::class);
+            Store::observe(AuditObserver::class);
+            MpesaPayment::observe(AuditObserver::class);
+            Collection::observe(AuditObserver::class);
+            LoyaltyPointTransaction::observe(AuditObserver::class);
+            QuantityAdjustment::observe(AuditObserver::class);
+            ReloadAndBillMeta::observe(AuditObserver::class);
+            SaleTemplate::observe(AuditObserver::class);
+            Attachment::observe(AuditObserver::class);
+        }
 
         // Load mail settings from database (if table exists)
         // Skip during console commands and if table doesn't exist yet

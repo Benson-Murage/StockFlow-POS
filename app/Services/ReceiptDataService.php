@@ -19,15 +19,17 @@ class ReceiptDataService
      */
     public static function getReceiptData($saleId)
     {
-        $imageUrl = '';
-        if (app()->environment('production')) {
-            $imageUrl = 'public/';
-        }
-
         // Fetch all settings
         $settings = Setting::all();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $settingArray['shop_logo'] = $imageUrl . $settingArray['shop_logo'];
+
+        // Convert shop_logo to absolute URL for printing
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+            if (str_starts_with($settingArray['shop_logo'], '/')) {
+                $settingArray['shop_logo'] = request()->getSchemeAndHttpHost() . $settingArray['shop_logo'];
+            }
+        }
 
         // Fetch sale with joins
         $sale = Sale::select(

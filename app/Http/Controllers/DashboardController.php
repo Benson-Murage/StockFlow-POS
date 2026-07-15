@@ -24,17 +24,13 @@ class DashboardController extends Controller
     public function index()
     {
         $version = config('version.version');
-        $imageUrl = '';
-        if (app()->environment('production')) $imageUrl = 'public/';
 
         $settings = Setting::whereIn('meta_key', ['shop_logo', 'misc_settings'])->get();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
-        $logoPath = $settingArray['shop_logo'] ?? 'StockFlowPOS-logo.png';
-        $fullLogoPath = public_path($imageUrl . $logoPath);
-        if (!file_exists($fullLogoPath)) {
-            $logoPath = 'StockFlowPOS-logo.png';
+        
+        if (!empty($settingArray['shop_logo'])) {
+            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
         }
-        $settingArray['shop_logo'] = $imageUrl . $logoPath;
         $store_id = session('store_id', Auth::user()->store_id);
         $store_name = Store::where('id', $store_id)->value('name');
 
@@ -86,7 +82,7 @@ class DashboardController extends Controller
 
         $totalPayments = Transaction::selectRaw('date(transaction_date) as date, 0 as sale, SUM(amount) as cash, 0 as profit')
             ->whereBetween('transaction_date', [now()->startOfMonth()->subMonths(3), now()])
-            ->where('payment_method', 'Cash')
+            ->whereIn('payment_method', ['cash', 'Cash'])
             ->when(!$isAdmin, fn($q) => $q->where('store_id', $store_id))
             ->groupBy('date');
 

@@ -132,7 +132,7 @@ class SyncController extends Controller
                 'description' => $product->description,
                 'sku' => $product->sku,
                 'barcode' => $product->barcode,
-                'image_url' => $product->image_url,
+                'image_url' => $product->image_url ? \Illuminate\Support\Facades\Storage::url($product->image_url) : null,
                 'unit' => $product->unit,
                 'alert_quantity' => (int) $product->alert_quantity,
                 'is_stock_managed' => (bool) $product->is_stock_managed,
