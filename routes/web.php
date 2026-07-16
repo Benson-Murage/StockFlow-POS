@@ -14,7 +14,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\POSController;
 use App\Http\Controllers\ProductController;
-use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProductImportController;use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\QuantityController;
 use App\Http\Controllers\QuotationController;
@@ -99,6 +99,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/products/create', [ProductController::class, 'create'])->name('products.create');
         Route::get('/products/{id}/edit', [ProductController::class, 'find'])->name('products.find');
         Route::post('/products', [ProductController::class, 'store'])->name('products.store');
+        Route::post('/products/quick-create', [ProductController::class, 'quickCreateByBarcode'])->name('products.quick-create');
+        Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
+        Route::get('/products/export', [ProductImportController::class, 'export'])->name('products.export');
+        Route::post('/products/import', [ProductImportController::class, 'import'])->name('products.import');
         Route::post('/products/{id}', [ProductController::class, 'update'])->name('products.update');
         Route::get('/products/search', [ProductController::class, 'searchProduct'])->name('products.search');
         Route::post('/storebatch', [ProductController::class, 'storeNewBatch'])->name('products.newbatch');
@@ -118,6 +122,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/pos/checkout', [POSController::class, 'checkout'])->name('pos.checkout');
         Route::get('/pos/customer-display', [POSController::class, 'customerDisplay']);
         Route::post('/pos/filter', [POSController::class, 'getProductsByFilter']);
+        Route::post('/pos/quick-create-product', [ProductController::class, 'quickCreateByBarcode'])->name('pos.quick-create-product');
         Route::get('/pos/{id}/edit', [POSController::class, 'editSale'])->name('pos.edit');
     });
 

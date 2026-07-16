@@ -15,6 +15,8 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
+import UploadFileIcon from "@mui/icons-material/UploadFile";
+import DownloadIcon from "@mui/icons-material/Download";
 import { Link, router } from "@inertiajs/react";
 import FindReplaceIcon from "@mui/icons-material/FindReplace";
 import HistoryIcon from '@mui/icons-material/History';
@@ -23,6 +25,8 @@ import StarBorderIcon from "@mui/icons-material/StarBorder";
 import { Barcode } from 'lucide-react';
 import BatchModal from "./Partials/BatchModal";
 import QuantityModal from "./Partials/QuantityModal";
+import QuickCreateProductDialog from "@/Components/QuickCreateProductDialog";
+import ImportProductsDialog from "@/Components/ImportProductsDialog";
 import CustomPagination from "@/Components/CustomPagination";
 import { useState } from "react";
 import numeral from "numeral";
@@ -233,6 +237,8 @@ export default function Product({ products, stores, contacts }) {
     const [loadingBatchId, setLoadingBatchId] = useState(null);
 
     const [filterOpen, setFilterOpen] = useState(false);
+    const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+    const [importOpen, setImportOpen] = useState(false);
 
     const [filters, setFilters] = useState(() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -485,6 +491,47 @@ export default function Product({ products, stores, contacts }) {
                             </Button>
                         </Link>
                     </Grid>
+
+                    <Grid size={{ xs: 9, sm: 3, md: 2 }}>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            color="success"
+                            startIcon={<QrCode2Icon />}
+                            fullWidth
+                            onClick={() => setQuickCreateOpen(true)}
+                            sx={{ minWidth: { xs: '100px', sm: '100px' } }}
+                        >
+                            Quick Add (Scan)
+                        </Button>
+                    </Grid>
+
+                    <Grid size={{ xs: 6, sm: 2, md: 2 }}>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                            startIcon={<UploadFileIcon />}
+                            fullWidth
+                            onClick={() => setImportOpen(true)}
+                        >
+                            Import CSV
+                        </Button>
+                    </Grid>
+
+                    <Grid size={{ xs: 6, sm: 2, md: 2 }}>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            color="primary"
+                            startIcon={<DownloadIcon />}
+                            fullWidth
+                            component="a"
+                            href={`/products/export${filters.store ? `?store_id=${filters.store}` : ''}`}
+                        >
+                            Export CSV
+                        </Button>
+                    </Grid>
                 </Grid>
 
                 {!isMobile && (
@@ -569,6 +616,27 @@ export default function Product({ products, stores, contacts }) {
                 setProducts={setDataProducts}
                 refreshProducts={refreshProducts}
                 stores={stores}
+            />
+            <QuickCreateProductDialog
+                open={quickCreateOpen}
+                onClose={() => setQuickCreateOpen(false)}
+                endpoint="/products/quick-create"
+                onSuccess={() => {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Product created',
+                        position: 'bottom',
+                        toast: true,
+                        timer: 1500,
+                        showConfirmButton: false,
+                    });
+                    refreshProducts(window.location.pathname);
+                }}
+            />
+            <ImportProductsDialog
+                open={importOpen}
+                onClose={() => setImportOpen(false)}
+                onImported={() => refreshProducts(window.location.pathname)}
             />
         </AuthenticatedLayout>
     );

@@ -281,6 +281,113 @@ class ProductController extends Controller
         return redirect()->route('products.index')->with('success', 'Product created successfully!');
     }
 
+    /**
+     * Quick-create a product from a scanned barcode in one step.
+     *
+     * Creates the Product + default ProductBatch + ProductStock (in the active store)
+     * inside a single transaction and returns a POS-ready product payload so the
+     * caller can immediately add it to the cart or the products list.
+     */
+    public function quickCreateByBarcode(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'barcode' => 'nullable|string|unique:products,barcode',
+            'cost' => 'required|numeric|min:0',
+            'price' => 'required|numeric|min:0',
+            'quantity' => 'nullable|numeric|min:0',
+            'alert_quantity' => 'nullable|numeric|min:0',
+            'is_stock_managed' => 'nullable|boolean',
+            'category_id' => 'nullable|exists:collections,id',
+            'unit' => 'nullable|string|max:100',
+        ]);
+
+        // Resolve the active store (session first, then user's store, then first store).
+        $storeId = session('store_id')
+            ?? (Auth::user() ? Auth::user()->store_id : null)
+            ?? optional(Store::first())->id;
+
+        if (! $storeId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active store found. Please set up a store first.',
+            ], 422);
+        }
+
+        $quantity = $validated['quantity'] ?? 0;
+        $isStockManaged = $request->boolean('is_stock_managed', true);
+
+        DB::beginTransaction();
+        try {
+            $product = Product::create([
+                'name' => $validated['name'],
+                'barcode' => $validated['barcode'] ?? null,
+                'unit' => $validated['unit'] ?? null,
+                'quantity' => $quantity,
+                'alert_quantity' => $validated['alert_quantity'] ?? 5,
+                'is_stock_managed' => $isStockManaged,
+                'is_active' => 1,
+                'category_id' => $validated['category_id'] ?? null,
+                'product_type' => 'normal',
+                'meta_data' => [],
+            ]);
+
+            $productBatch = ProductBatch::create([
+                'product_id' => $product->id,
+                'batch_number' => 'DEFAULT',
+                'cost' => $validated['cost'],
+                'price' => $validated['price'],
+                'is_active' => 1,
+            ]);
+
+            $productStock = ProductStock::create([
+                'store_id' => $storeId,
+                'batch_id' => $productBatch->id,
+                'product_id' => $product->id,
+                'quantity' => $quantity,
+            ]);
+
+            if (! empty($validated['category_id'])) {
+                $product->collections()->sync([$validated['category_id']]);
+            }
+
+            DB::commit();
+
+            // Shape the response to match the POS /products/search item structure
+            // so the frontend can add it straight to the cart.
+            return response()->json([
+                'success' => true,
+                'message' => 'Product created successfully!',
+                'product' => [
+                    'id' => $product->id,
+                    'name' => $product->name,
+                    'barcode' => $product->barcode,
+                    'sku' => $product->sku,
+                    'image_url' => null,
+                    'is_stock_managed' => (int) $product->is_stock_managed,
+                    'batch_number' => $productBatch->batch_number,
+                    'batch_id' => $productBatch->id,
+                    'cost' => (float) $productBatch->cost,
+                    'price' => (float) $productBatch->price,
+                    'quantity' => (float) $productStock->quantity,
+                    'stock_quantity' => (float) $productStock->quantity,
+                    'product_type' => $product->product_type,
+                    'alert_quantity' => (int) $product->alert_quantity,
+                    'discount' => 0,
+                    'discount_percentage' => 0,
+                    'meta_data' => $product->meta_data,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to create product: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
     public function update(Request $request, $id)
     {
         // Validate the incoming request

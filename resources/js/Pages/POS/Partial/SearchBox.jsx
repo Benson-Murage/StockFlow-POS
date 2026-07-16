@@ -14,6 +14,7 @@ import _ from "lodash";
 import { useSales as useCart } from "@/Context/SalesContext";
 import { SharedContext } from "@/Context/SharedContext";
 import { useCurrencyFormatter } from '@/lib/currencyFormatter';
+import QuickCreateProductDialog from "@/Components/QuickCreateProductDialog";
 
 export default function SearchBox() {
     const return_sale = usePage().props.return_sale;
@@ -28,6 +29,10 @@ export default function SearchBox() {
     const [options, setOptions] = useState([]);
     const [inputValue, setInputValue] = useState("");
     const searchRef = useRef(null);
+
+    // Quick-create-by-barcode state
+    const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+    const [quickCreateBarcode, setQuickCreateBarcode] = useState("");
 
     const fetchProducts = (search_query, immediate = false) => {
         // For barcode scanners: allow search with 1+ characters (barcodes can be short)
@@ -105,6 +110,17 @@ export default function SearchBox() {
                         setSelectedCartItem(product[0])
                         setCartItemModalOpen(true)
                     }
+
+                    // No match found on an explicit scan/search -> offer quick create.
+                    // Only triggered on immediate lookups (barcode scan or Enter) to avoid
+                    // popping the dialog while the user is still typing.
+                    if (immediate && response.data.products.length === 0) {
+                        setQuickCreateBarcode(search_query.trim());
+                        setQuickCreateOpen(true);
+                        setQuery('');
+                        setInputValue('');
+                        setOptions([]);
+                    }
                 })
                 .catch((error) => {
                     console.error(error); // Log any errors
@@ -175,6 +191,18 @@ export default function SearchBox() {
             }
         }
     }
+
+    const handleQuickCreated = (product) => {
+        if (!product) return;
+        // Newly created products have no discount; add straight to the cart.
+        product.quantity = 1;
+        addToCart(product, 1);
+        setSelectedCartItem(product);
+        // Return focus to the scanner for the next scan.
+        if (searchRef.current) {
+            searchRef.current.focus();
+        }
+    };
 
     return (
         <>
@@ -271,6 +299,14 @@ export default function SearchBox() {
                 </IconButton>
 
             </Box>
+
+            <QuickCreateProductDialog
+                open={quickCreateOpen}
+                onClose={() => setQuickCreateOpen(false)}
+                barcode={quickCreateBarcode}
+                endpoint="/pos/quick-create-product"
+                onSuccess={handleQuickCreated}
+            />
         </>
     );
 }
