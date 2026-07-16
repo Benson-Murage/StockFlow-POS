@@ -88,12 +88,15 @@ class DatabaseSeeder extends Seeder
             'settings',
             'users',
             'audit',
+            'dashboard',
+            'reports',
         ];
         $adminRole->givePermissionTo($adminPermissions);
 
         $userPermissions = [
             'products',
             'pos',
+            'dashboard',
         ];
         $cashierRole->givePermissionTo($userPermissions);
         // Create or update admin users without resetting passwords if they exist

@@ -36,7 +36,50 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect(route('dashboard', absolute: false));
+        return redirect()->intended($this->homeRouteFor($request->user()));
+    }
+
+    /**
+     * Resolve the first navigable route for the authenticated user.
+     * Falls back to the dashboard for users with the dashboard permission,
+     * otherwise the first page their role can access.
+     */
+    protected function homeRouteFor($user): string
+    {
+        if ($user && $user->hasPermissionTo('dashboard')) {
+            return route('dashboard', absolute: false);
+        }
+
+        $landing = [
+            'pos' => '/pos',
+            'sales' => '/sales',
+            'products' => '/products',
+            'customers' => '/customers',
+            'vendors' => '/vendors',
+            'inventory' => '/inventory',
+            'collections' => '/collections',
+            'expenses' => '/expenses',
+            'charges' => '/charges',
+            'quotations' => '/quotations',
+            'sold-items' => '/sold-items',
+            'purchases' => '/purchases',
+            'payments' => '/payments',
+            'reports' => '/reports/dailycash',
+            'reloads' => '/reloads',
+            'cheques' => '/cheques',
+            'settings' => '/settings',
+            'stores' => '/stores',
+            'users' => '/users',
+            'media' => '/media',
+        ];
+
+        foreach ($landing as $permission => $path) {
+            if ($user && $user->hasPermissionTo($permission)) {
+                return $path;
+            }
+        }
+
+        return '/';
     }
 
     /**
