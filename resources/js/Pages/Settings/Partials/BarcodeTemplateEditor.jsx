@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import {
     Box,
     Button,
@@ -446,7 +447,7 @@ const BarcodeTemplateEditor = ({ settings }) => {
                                             maxWidth: '320px',
                                             fontFamily: settings.sale_print_font || 'Arial, sans-serif',
                                         }}
-                                        dangerouslySetInnerHTML={{ __html: previewHtml }}
+                                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewHtml) }}
                                     />
                                 ) : (
                                     <Box

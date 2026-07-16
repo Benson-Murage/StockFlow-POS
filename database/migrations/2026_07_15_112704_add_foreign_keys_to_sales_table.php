@@ -11,6 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Non-MySQL drivers (e.g. sqlite used in tests) build the schema fresh and
+        // do not expose information_schema; skip the MySQL-specific FK reconciliation.
+        if (\Illuminate\Support\Facades\DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
         Schema::table('sales', function (Blueprint $table) {
             if (! Schema::hasColumn('sales', 'created_by')) {
                 return;
@@ -37,6 +43,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (\Illuminate\Support\Facades\DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
         Schema::table('sales', function (Blueprint $table) {
             $existingForeignKeys = \Illuminate\Support\Facades\DB::select(
                 "SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sales' AND COLUMN_NAME = 'created_by' AND REFERENCED_TABLE_NAME IS NOT NULL"

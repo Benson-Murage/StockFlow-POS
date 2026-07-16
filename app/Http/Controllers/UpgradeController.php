@@ -315,6 +315,16 @@ class UpgradeController extends Controller
         // Initialize ZIP extraction
         $zip = new ZipArchive;
         if ($zip->open($zipFilePath) === true) {
+            // Reject archives containing path-traversal entries (zip-slip) before extracting.
+            try {
+                $this->assertSafeZipEntries($zip, $extractPath);
+            } catch (\Exception $e) {
+                $zip->close();
+                File::deleteDirectory($temporaryPath);
+
+                return response()->json(['error' => $e->getMessage()], 422);
+            }
+
             // Extract the contents to a temporary directory
             $zip->extractTo($extractPath);
             $zip->close();
@@ -347,27 +357,9 @@ class UpgradeController extends Controller
                 File::copyDirectory($newBuildPath, $existingBuildPath);
             }
 
-            // ** Handling the SQL file within the ZIP**
-            $sqlFilePath = $extractPath.'/database.sql'; // Path to the SQL file in the extracted folder
-
-            if (File::exists($sqlFilePath)) {
-                try {
-                    // Read the SQL file contents
-                    $sql = File::get($sqlFilePath);
-
-                    // Execute SQL commands
-                    DB::unprepared($sql);  // Executes raw SQL directly
-
-                    // Optionally, log success or handle errors
-                    Log::info('SQL file executed successfully.');
-                } catch (\Exception $e) {
-                    // Handle any exceptions
-                    Log::error('Failed to execute the SQL file: '.$e->getMessage());
-                    File::deleteDirectory($temporaryPath);
-
-                    return response()->json(['error' => 'Failed to execute the SQL file. Check the logs for more information.'], 500);
-                }
-            }
+            // Arbitrary SQL execution from an uploaded package has been removed for security.
+            // Schema changes must be applied via versioned migrations (php artisan migrate --force),
+            // not by executing an untrusted database.sql shipped inside the update ZIP.
 
             // Clean up temporary files
             File::deleteDirectory($temporaryPath);
@@ -444,6 +436,9 @@ class UpgradeController extends Controller
             if ($zip->open($zipFilePath) !== true) {
                 throw new \Exception('Failed to open ZIP file.');
             }
+
+            // Reject path-traversal entries (zip-slip) before extracting.
+            $this->assertSafeZipEntries($zip, $extractPath);
 
             $zip->extractTo($extractPath);
             $zip->close();
@@ -791,5 +786,65 @@ class UpgradeController extends Controller
         }
 
         return $this->handleUploadV2($request);
+    }
+
+    /**
+     * Ensure no entry in the ZIP escapes the extraction directory (zip-slip protection).
+     *
+     * @throws \Exception if any entry uses an absolute path or traverses outside $extractPath.
+     */
+    private function assertSafeZipEntries(ZipArchive $zip, string $extractPath): void
+    {
+        $realExtract = realpath($extractPath) ?: $extractPath;
+        $realExtract = rtrim(str_replace('\\', '/', $realExtract), '/');
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+
+            // Reject empty names, absolute paths and any traversal segments up front.
+            if ($name === '' || $name[0] === '/' || $name[0] === '\\' || str_contains($name, '..')) {
+                throw new \Exception('Update package contains an unsafe file path: '.$name);
+            }
+
+            $normalized = $this->normalizePath($realExtract.'/'.$name);
+
+            if ($normalized !== $realExtract
+                && ! str_starts_with($normalized.'/', $realExtract.'/')) {
+                throw new \Exception('Update package contains an unsafe file path: '.$name);
+            }
+        }
+    }
+
+    /**
+     * Collapse "." and ".." segments from a path without touching the filesystem.
+     */
+    private function normalizePath(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+        $prefix = '';
+
+        if (preg_match('#^([a-zA-Z]:/)#', $path, $m)) {
+            $prefix = $m[1];
+            $path = substr($path, strlen($m[1]));
+        } elseif (str_starts_with($path, '/')) {
+            $prefix = '/';
+        }
+
+        $segments = array_filter(
+            explode('/', $path),
+            fn ($s) => $s !== '' && $s !== '.'
+        );
+
+        $stack = [];
+        foreach ($segments as $seg) {
+            if ($seg === '..') {
+                array_pop($stack);
+
+                continue;
+            }
+            $stack[] = $seg;
+        }
+
+        return $prefix.implode('/', $stack);
     }
 }

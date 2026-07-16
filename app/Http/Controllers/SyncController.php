@@ -371,20 +371,29 @@ class SyncController extends Controller
      */
     private function syncSales(Request $request)
     {
-        $storeId = $request->input('store_id');
+        $validated = $request->validate([
+            'store_id' => 'required|integer|exists:stores,id',
+            'sales' => 'required|array|min:1',
+            'sales.*.invoice_number' => 'required|string',
+            'sales.*.total_amount' => 'required|numeric',
+        ]);
+
+        $storeId = $validated['store_id'];
         $sales = $request->input('sales', []);
 
-        if (! $storeId || empty($sales)) {
-            return response()->json(['status' => 'error', 'message' => 'store_id and sales required'], 400);
-        }
-
         $synced = 0;
+        $skipped = 0;
         $errors = [];
 
         foreach ($sales as $saleData) {
             try {
+                $before = Sale::where('invoice_number', $saleData['invoice_number'])->exists();
                 $this->createOrUpdateSale($saleData, $storeId);
-                $synced++;
+                if ($before) {
+                    $skipped++; // Idempotent: already existed, not re-processed
+                } else {
+                    $synced++;
+                }
             } catch (\Exception $e) {
                 $errors[] = [
                     'invoice_number' => $saleData['invoice_number'] ?? 'unknown',
@@ -396,6 +405,7 @@ class SyncController extends Controller
         return response()->json([
             'status' => empty($errors) ? 'success' : 'partial',
             'synced' => $synced,
+            'skipped' => $skipped,
             'errors' => $errors,
         ]);
     }
@@ -405,38 +415,59 @@ class SyncController extends Controller
      */
     private function syncTransactions(Request $request)
     {
-        $storeId = $request->input('store_id');
+        $validated = $request->validate([
+            'store_id' => 'required|integer|exists:stores,id',
+            'transactions' => 'required|array|min:1',
+            'transactions.*.amount' => 'required|numeric',
+            'transactions.*.contact_id' => 'nullable|integer|exists:contacts,id',
+            'transactions.*.client_uuid' => 'nullable|string',
+        ]);
+
+        $storeId = $validated['store_id'];
         $transactions = $request->input('transactions', []);
 
-        if (! $storeId || empty($transactions)) {
-            return response()->json(['status' => 'error', 'message' => 'store_id and transactions required'], 400);
-        }
-
         $synced = 0;
+        $skipped = 0;
 
         DB::beginTransaction();
         try {
             foreach ($transactions as $txnData) {
-                Transaction::updateOrCreate(
-                    ['id' => $txnData['id'] ?? null],
-                    [
-                        'sales_id' => $txnData['sales_id'] ?? null,
-                        'store_id' => $storeId,
-                        'contact_id' => $txnData['contact_id'],
-                        'transaction_date' => isset($txnData['transaction_date'])
-                            ? $this->parseTimestamp($txnData['transaction_date'])
-                            : now(),
-                        'amount' => $txnData['amount'],
-                        'payment_method' => $txnData['payment_method'] ?? 'Cash',
-                        'transaction_type' => $txnData['transaction_type'] ?? 'account',
-                        'note' => $txnData['note'] ?? null,
-                    ]
-                );
+                // Idempotency: prefer an explicit id, else a client-generated uuid stored in note.
+                $existing = null;
+                if (! empty($txnData['id'])) {
+                    $existing = Transaction::find($txnData['id']);
+                } elseif (! empty($txnData['client_uuid'])) {
+                    $existing = Transaction::where('note', 'like', '%[uuid:'.$txnData['client_uuid'].']%')->first();
+                }
+
+                if ($existing) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $note = $txnData['note'] ?? null;
+                if (! empty($txnData['client_uuid'])) {
+                    $note = trim(($note ?? '').' [uuid:'.$txnData['client_uuid'].']');
+                }
+
+                Transaction::create([
+                    'sales_id' => $txnData['sales_id'] ?? null,
+                    'store_id' => $storeId,
+                    'contact_id' => $txnData['contact_id'] ?? null,
+                    'transaction_date' => isset($txnData['transaction_date'])
+                        ? $this->parseTimestamp($txnData['transaction_date'])
+                        : now(),
+                    'amount' => $txnData['amount'],
+                    'payment_method' => $txnData['payment_method'] ?? 'Cash',
+                    'transaction_type' => $txnData['transaction_type'] ?? 'account',
+                    'note' => $note,
+                ]);
                 $synced++;
             }
             DB::commit();
 
-            return response()->json(['status' => 'success', 'synced' => $synced]);
+            return response()->json(['status' => 'success', 'synced' => $synced, 'skipped' => $skipped]);
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -449,11 +480,13 @@ class SyncController extends Controller
      */
     private function syncContacts(Request $request)
     {
-        $contacts = $request->input('contacts', []);
+        $request->validate([
+            'contacts' => 'required|array|min:1',
+            'contacts.*.name' => 'required|string|max:255',
+            'contacts.*.email' => 'nullable|email|max:255',
+        ]);
 
-        if (empty($contacts)) {
-            return response()->json(['status' => 'error', 'message' => 'contacts required'], 400);
-        }
+        $contacts = $request->input('contacts', []);
 
         $synced = 0;
 
@@ -483,30 +516,62 @@ class SyncController extends Controller
     }
 
     /**
-     * Sync stock from mobile
+     * Sync stock from mobile.
+     *
+     * Stock is applied as DELTAS (quantity_change) inside a locked transaction so
+     * concurrent server-side sales are not silently overwritten (last-write-wins).
+     * For backwards compatibility a legacy absolute 'quantity' is still accepted,
+     * but 'quantity_change' is strongly preferred.
      */
     private function syncStock(Request $request)
     {
-        $storeId = $request->input('store_id');
-        $updates = $request->input('updates', []);
+        $validated = $request->validate([
+            'store_id' => 'required|integer|exists:stores,id',
+            'updates' => 'required|array|min:1',
+            'updates.*.product_id' => 'required|integer|exists:products,id',
+            'updates.*.batch_id' => 'required|integer|exists:product_batches,id',
+            'updates.*.quantity_change' => 'nullable|numeric',
+            'updates.*.quantity' => 'nullable|numeric',
+        ]);
 
-        if (! $storeId || empty($updates)) {
-            return response()->json(['status' => 'error', 'message' => 'store_id and updates required'], 400);
-        }
+        $storeId = $validated['store_id'];
+        $updates = $request->input('updates', []);
 
         $updated = 0;
 
         DB::beginTransaction();
         try {
             foreach ($updates as $update) {
-                ProductStock::updateOrCreate(
-                    [
+                $stock = ProductStock::where('product_id', $update['product_id'])
+                    ->where('batch_id', $update['batch_id'])
+                    ->where('store_id', $storeId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $stock) {
+                    $stock = new ProductStock([
                         'product_id' => $update['product_id'],
                         'batch_id' => $update['batch_id'],
                         'store_id' => $storeId,
-                    ],
-                    ['quantity' => $update['quantity']]
-                );
+                        'quantity' => 0,
+                    ]);
+                }
+
+                if (array_key_exists('quantity_change', $update) && $update['quantity_change'] !== null) {
+                    // Apply relative change (safe under concurrency).
+                    $stock->quantity = (float) $stock->quantity + (float) $update['quantity_change'];
+                } elseif (array_key_exists('quantity', $update) && $update['quantity'] !== null) {
+                    // Legacy absolute set.
+                    $stock->quantity = (float) $update['quantity'];
+                } else {
+                    continue;
+                }
+
+                if ($stock->quantity < 0) {
+                    $stock->quantity = 0;
+                }
+
+                $stock->save();
                 $updated++;
             }
             DB::commit();

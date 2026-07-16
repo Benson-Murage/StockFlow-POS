@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { usePage, Head } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Box,  Grid, Button } from '@mui/material';
@@ -45,7 +46,7 @@ const QuotationView = ({ quotation, template }) => {
                     </div>
                 </Grid>
                 <Grid size={12} style={{ marginTop: '20px' }}>
-                    <Box dangerouslySetInnerHTML={{ __html: renderedTemplate }} />
+                    <Box dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedTemplate) }} />
                 </Grid>
             </Grid>
         </>

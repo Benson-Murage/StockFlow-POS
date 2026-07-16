@@ -57,6 +57,7 @@
         "dayjs": "^1.11.18",
         "dexie": "^4.2.0",
         "dexie-react-hooks": "^4.2.0",
+        "dompurify": "^3.4.12",
         "ejs": "^3.1.10",
         "html-to-text": "^9.0.5",
         "jsbarcode": "^3.12.1",

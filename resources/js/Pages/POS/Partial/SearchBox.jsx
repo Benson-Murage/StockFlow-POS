@@ -46,30 +46,31 @@ export default function SearchBox() {
 
                     if (scanModeEnabled && response.data.products.length === 1) {
                         // Auto-add on single match in scan mode
-                        const product = response.data.products;
-                        if (product[0].discount_percentage && Number(product[0].discount_percentage) !== 0) {
-                            const discount = (product[0].price * product[0].discount_percentage) / 100;
-                            product[0].discount = discount;
+                        const product = response.data.products[0];
+                        if (product.discount_percentage && Number(product.discount_percentage) !== 0) {
+                            product.discount = (product.price * product.discount_percentage) / 100;
                         }
 
-                        const existingProductIndex = _.findIndex(cartState, (item) =>
-                            item.id === product[0].id &&
-                            item.batch_number === product[0].batch_number &&
-                            !['custom', 'reload'].includes(item.product_type)
-                        );
-                        if (existingProductIndex !== -1) {
-                            product[0].quantity = cartState[existingProductIndex].quantity;
+                        const needsConfiguration = ['reload', 'custom'].includes(product.product_type);
+
+                        if (needsConfiguration) {
+                            // Reload/custom items still need the modal (e.g. account number)
+                            product.quantity = 1;
+                            product.cart_index = cartState.length;
+                            setSelectedCartItem(product);
+                            setCartItemModalOpen(true);
                         } else {
-                            product[0].quantity = 1;
-                            addToCart(product[0]);
+                            // Normal product: add to cart. addToCart() already increments an
+                            // existing matching line, so scanning the same barcode twice increments.
+                            // No modal is opened and focus stays in the scanner field for the next scan.
+                            product.quantity = 1;
+                            addToCart(product, 1);
+                            setSelectedCartItem(product);
+                            if (searchRef.current) {
+                                searchRef.current.focus();
+                            }
                         }
 
-                        if (product[0].product_type === "reload") {
-                            const lastAddedIndex = cartState.length > 0 ? cartState.length : 0;
-                            product[0].cart_index = lastAddedIndex;
-                        }
-                        setSelectedCartItem(product[0]);
-                        setCartItemModalOpen(true);
                         setQuery('');
                         setInputValue('');
                         setOptions([]);

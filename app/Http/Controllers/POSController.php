@@ -370,7 +370,7 @@ class POSController extends Controller
             'status' => 'pending',
             'payment_status' => 'pending',
             'note' => $request->input('note'),
-            'created_by' => $request->input('created_by') ?? Auth::id(),
+            'created_by' => Auth::id() ?? $request->input('created_by'),
             'cart_snapshot' => json_encode($request->input('cartItems')),
         ];
 
@@ -437,6 +437,63 @@ class POSController extends Controller
 
         if ($total === null || $total < 0) {
             return response()->json(['error' => 'Invalid total amount'], 422);
+        }
+
+        // Validate cart item / payment structure (defends against tampered payloads).
+        $validator = Validator::make($request->all(), [
+            'cartItems' => 'required|array|min:1',
+            'cartItems.*.id' => 'required|integer',
+            'cartItems.*.batch_id' => 'required|integer',
+            'cartItems.*.quantity' => 'required|numeric',
+            'cartItems.*.price' => 'required|numeric|min:0',
+            'cartItems.*.cost' => 'required|numeric|min:0',
+            'cartItems.*.discount' => 'nullable|numeric|min:0',
+            'cartItems.*.flat_discount' => 'nullable|numeric|min:0',
+            'discount' => 'nullable|numeric|min:0',
+            'amount_received' => 'nullable|numeric',
+            'payments' => 'nullable|array',
+            'payments.*.amount' => 'required_with:payments|numeric|min:0.01',
+            'payments.*.payment_method' => 'required_with:payments|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'error' => 'Validation failed.',
+                'messages' => $validator->errors(),
+            ], 422);
+        }
+
+        $isReturn = (bool) $request->input('return_sale');
+        $saleDiscount = (float) $request->input('discount', 0);
+
+        // Server-side total recomputation. Never trust the client-supplied net_total.
+        $computedSubtotal = 0;
+        foreach ($cartItems as $item) {
+            $computedSubtotal += ($item['quantity'] * (($item['price'] ?? 0) - ($item['discount'] ?? 0)))
+                - ($item['flat_discount'] ?? 0);
+        }
+
+        $computedCharges = 0;
+        if (! $isReturn && ! empty($charges) && is_array($charges)) {
+            foreach ($charges as $charge) {
+                $rateType = $charge['rate_type'] ?? 'fixed';
+                $rateValue = (float) ($charge['rate_value'] ?? 0);
+                $computedCharges += $rateType === 'percentage'
+                    ? (max(0, $computedSubtotal - $saleDiscount) * $rateValue) / 100
+                    : $rateValue;
+            }
+        }
+
+        $expectedTotal = round($computedSubtotal - $saleDiscount + $computedCharges, 2);
+        $providedTotal = round((float) $total, 2);
+
+        // Allow a small tolerance for rounding differences between client and server.
+        if (abs($expectedTotal - $providedTotal) > 0.5) {
+            return response()->json([
+                'error' => 'Total amount mismatch. Please refresh and retry the sale.',
+                'expected' => $expectedTotal,
+                'received' => $providedTotal,
+            ], 422);
         }
 
         DB::beginTransaction();
@@ -555,6 +612,7 @@ class POSController extends Controller
                 if ($item['is_stock_managed'] == 1) {
                     $productStock = ProductStock::where('store_id', $sale->store_id)
                         ->where('batch_id', $item['batch_id'])
+                        ->lockForUpdate()
                         ->first();
 
                     if ($productStock) {
@@ -563,17 +621,22 @@ class POSController extends Controller
                         if ($sale->sale_type === 'return') {
                             $productStock->quantity += $deduction;
                         } else {
-                            $productStock->quantity -= $deduction;
-                            if ($productStock->quantity < 0) {
-                                $productStock->quantity = 0;
+                            if ($productStock->quantity < $deduction) {
+                                DB::rollBack();
+
+                                return response()->json([
+                                    'error' => 'Insufficient stock for the selected batch. Available: '
+                                        .$productStock->quantity.', requested: '.$deduction,
+                                ], 422);
                             }
+                            $productStock->quantity -= $deduction;
                         }
 
                         $productStock->save();
                     } else {
                         DB::rollBack();
 
-                        return response()->json(['error' => 'Stock for product not found in the specified store or batch'], 500);
+                        return response()->json(['error' => 'Stock for product not found in the specified store or batch'], 422);
                     }
                 }
 

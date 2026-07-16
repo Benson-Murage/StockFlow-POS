@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import {
     Box,
     Typography,
@@ -798,14 +799,14 @@ export function ReceiptDisplay({
                             className="receipt-footer"
                             style={styles.receiptSummaryText}
                             dangerouslySetInnerHTML={{
-                                __html: settings.sale_receipt_note,
+                                __html: sanitizeHtml(settings.sale_receipt_note),
                             }}
                         />
                         <div
                             className="receipt-second-note"
                             style={styles.receiptSummaryText}
                             dangerouslySetInnerHTML={{
-                                __html: settings.sale_receipt_second_note,
+                                __html: sanitizeHtml(settings.sale_receipt_second_note),
                             }}
                         />
                     </ReceiptPrintContainer>

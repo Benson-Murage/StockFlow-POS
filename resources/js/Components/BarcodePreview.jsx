@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { Card, CardContent, Box } from '@mui/material';
 import JsBarcode from 'jsbarcode';
 
@@ -102,7 +103,7 @@ const BarcodePreview = ({ template, barcodeSettings, templateData, maxHeight = '
                                 borderRadius: 0,
                             },
                         }}
-                        dangerouslySetInnerHTML={{ __html: previewHtml }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewHtml) }}
                     />
                 ) : (
                     <Box

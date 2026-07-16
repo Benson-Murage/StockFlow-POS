@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { usePage, Head } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Box,  Grid, Button } from '@mui/material';
@@ -32,7 +33,7 @@ const BarcodeView = ({ product, template, barcode_settings, }) => {
     return (
         <>
             <Head title="Barcode" />
-            <div dangerouslySetInnerHTML={{ __html: renderedTemplate }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedTemplate) }} />
         </>
 
     );

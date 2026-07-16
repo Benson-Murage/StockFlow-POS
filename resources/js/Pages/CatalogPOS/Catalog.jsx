@@ -1,6 +1,6 @@
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Tabs, Badge } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { getLocalPosProducts } from '@/localdb/pos_products';
+import { getLocalPosProducts, syncPosProducts } from '@/localdb/pos_products';
 import Tab from '@mui/material/Tab';
 import { useSales as useCart } from '@/Context/SalesContext';
 import { Banknote, CheckCircle2, ShoppingCart } from 'lucide-react';
@@ -22,8 +22,21 @@ const Catalog = ({ open, id, onClose }) => {
 
     useEffect(() => {
         (async () => {
-            const local = await getLocalPosProducts();
+            // Show whatever is cached locally first (instant / offline-friendly).
+            let local = await getLocalPosProducts();
             setProducts(local);
+
+            // When online, refresh the local cache from the server, then re-render.
+            if (navigator.onLine) {
+                const fresh = await syncPosProducts();
+                if (Array.isArray(fresh) && fresh.length > 0) {
+                    setProducts(fresh);
+                } else if (local.length === 0) {
+                    // Fallback: re-read local in case bulkPut populated it but returned empty.
+                    local = await getLocalPosProducts();
+                    setProducts(local);
+                }
+            }
         })();
     }, []);
 
@@ -41,8 +54,6 @@ const Catalog = ({ open, id, onClose }) => {
         const quantity = parseInt(field === "quantity" ? val : cartItem?.quantity || 0, 10);
         const free_quantity = parseInt(field === "free_quantity" ? val : cartItem?.free_quantity || 0, 10);
         const flat_discount = parseFloat(field === "flat_discount" ? val : cartItem?.flat_discount || 0);
-
-        console.log("quantity", quantity)
 
         if (!quantity && !free_quantity) {
             removeFromCart(index);

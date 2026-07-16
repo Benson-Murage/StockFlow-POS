@@ -254,26 +254,6 @@ Route::middleware(['auth'])->group(function () {
         return 'Mail sent';
     })->middleware('superadmin');
 
-    Route::middleware('permission:payments')->group(function () {
-        Route::post('/customer-transaction', [TransactionController::class, 'storeCustomerTransaction']);
-        Route::post('/vendor-transaction', [TransactionController::class, 'storeVendorTransaction']);
-        Route::get('/payments/{type}', [TransactionController::class, 'viewPayments']);
-        Route::post('/getpayments/{type}', [TransactionController::class, 'findPayments']);
-        Route::post('/delete-payment/{type}', [TransactionController::class, 'deletePayment']);
-    });
-
-    Route::middleware('permission:reports')->group(function () {
-        Route::get('reports/dailycash', [ReportController::class, 'getDailyCashReport'])->name('reports.dailycash');
-        Route::post('reports/dailycash', [ReportController::class, 'storeDailyCashReport'])->name('reports.store.dailycash');
-        Route::get('reports/sales', [ReportController::class, 'getSalesReport'])->name('reports.sales');
-        Route::get('reports/{customer}/customer-pending', [ReportController::class, 'getCustomerPendingReport']);
-        Route::get('reports/{vendor}/vendor-pending', [ReportController::class, 'getVendorPendingReport']);
-        Route::get('reports/{id}/customer', [ReportController::class, 'getCustomerReport'])->name('reports.customer');
-        Route::get('reports/{id}/vendor', [ReportController::class, 'getVendorReport'])->name('reports.vendor');
-        Route::get('reports/summary-report', [ReportController::class, 'getSummaryReport'])->name('reports.summary');
-        Route::post('/getorderdetails/{type}', [ReportController::class, 'viewOrderDetails']);
-    });
-
     Route::middleware('permission:settings')->group(function () {
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings-update', [SettingController::class, 'update'])->name('settings.update');
@@ -285,13 +265,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/custom-css', [SettingController::class, 'updateCustomCSS']);
         Route::post('/settings/module/{action}', [SettingController::class, 'updateModule']);
         Route::post('/settings/get-template', [SettingController::class, 'getTemplate'])->name('settings.gettemplate');
-        Route::post('/settings/save-template', [SettingController::class, 'saveTemplate'])->name('settings.savetemplate');
 
         Route::get('/api/barcode-template', [SettingController::class, 'getBarcodeTemplate'])->name('barcode.template.get');
         Route::post('/api/barcode-template', [SettingController::class, 'saveBarcodeTemplate'])->name('barcode.template.save');
         Route::post('/api/barcode-template/preview', [SettingController::class, 'renderBarcodeTemplatePreview'])->name('barcode.template.preview');
-
-        Route::resource('sale-templates', SaleTemplateController::class);
     });
 
     Route::middleware('permission:charges')->group(function () {
@@ -330,104 +307,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/user/{id}', [UserController::class, 'update'])->name('user.update');
         Route::post('/users/{id}/deactivate', [UserController::class, 'userDeactivate'])->name('user.deactivate');
     });
-
-    Route::get('reports/dailycash', [ReportController::class, 'getDailyCashReport'])->name('reports.dailycash');
-    Route::post('reports/dailycash', [ReportController::class, 'storeDailyCashReport'])->name('reports.store.dailycash');
-    Route::get('reports/sales', [ReportController::class, 'getSalesReport'])->name('reports.sales');
-    Route::get('reports/{customer}/customer-pending', [ReportController::class, 'getCustomerPendingReport']);
-    Route::get('reports/{vendor}/vendor-pending', [ReportController::class, 'getVendorPendingReport']);
-    Route::get('reports/{id}/customer', [ReportController::class, 'getCustomerReport'])->name('reports.customer');
-    Route::get('reports/{id}/vendor', [ReportController::class, 'getVendorReport'])->name('reports.vendor');
-    Route::get('reports/summary-report', [ReportController::class, 'getSummaryReport'])->name('reports.summary');
-
-    Route::get('/reloads', [ReloadController::class, 'index'])->middleware('permission:reloads');
-    Route::post('/reloads/{id}/update', [ReloadController::class, 'update'])->middleware('permission:reloads');
-
-    Route::middleware('superadmin')->group(function () {
-        Route::get('/link-storage', function () {
-            Artisan::call('storage:link');
-
-            return 'Linked with storage';
-        });
-
-        Route::get('/maintenance', [UpgradeController::class, 'showMaintenance'])->name('maintenance.index');
-        Route::post('/upload-v2', [UpgradeController::class, 'handleUploadV2'])->name('maintenance.upload');
-        Route::get('/update', [UpgradeController::class, 'showUploadForm'])->name('upload.form');
-        Route::post('/upload', [UpgradeController::class, 'handleUpload'])->name('upload.handle');
-
-        Route::get('/api/maintenance/database/tables', [UpgradeController::class, 'getDatabaseTables']);
-        Route::get('/api/maintenance/database/migrations', [UpgradeController::class, 'getMigrationStatus']);
-        Route::post('/api/maintenance/database/migrate', [UpgradeController::class, 'runMigrations']);
-        Route::post('/api/maintenance/database/seed', [UpgradeController::class, 'runSeeders']);
-        Route::get('/api/maintenance/database/backup', [UpgradeController::class, 'backupDatabase']);
-    });
-
-    Route::middleware('permission:media')->group(function () {
-        Route::get('/media', [MediaController::class, 'index']);
-        Route::get('/migrate-images', [MediaController::class, 'migrateImages']);
-        Route::post('/optimize-image', [MediaController::class, 'optimizeImages']);
-    });
-
-    Route::middleware('permission:cheques')->group(function () {
-        Route::get('/cheques', [ChequeController::class, 'index'])->name('cheques.index');
-        Route::post('/cheques/store', [ChequeController::class, 'store'])->name('cheques.store');
-        Route::post('/cheques/{cheque}/update', [ChequeController::class, 'update'])->name('cheques.update');
-        Route::post('/cheques/{cheque}/destroy', [ChequeController::class, 'destroy'])->name('cheques.destroy');
-    });
-
-    Route::middleware('permission:quotations')->group(function () {
-        Route::post('/quotations', [QuotationController::class, 'store'])->name('quotations.store');
-        Route::get('/quotations', [QuotationController::class, 'index'])->name('quotations.index');
-        Route::post('/quotations/{quotation}', [QuotationController::class, 'destroy'])->name('quotations.destroy');
-        Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])->name('quotations.show');
-    });
-
-    Route::middleware('permission:inventory')->group(function () {
-        Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
-        Route::post('/inventory-items', [InventoryController::class, 'store'])->name('inventory.store');
-        Route::post('/inventory-items/{id}', [InventoryController::class, 'update'])->name('inventory.update');
-        Route::delete('/inventory-items/{id}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
-        Route::post('/inventory-single-transaction', [InventoryController::class, 'inventorySingleTransactionStore']);
-        Route::get('/inventory-purchase', [InventoryController::class, 'inventoryPurchase']);
-        Route::post('/inventory-purchase', [InventoryController::class, 'inventoryPurchaseStore']);
-        Route::get('/inventory-logs', [InventoryController::class, 'inventoryLogs']);
-    });
-
-    Route::middleware('permission:sale-templates')->group(function () {
-        Route::resource('sale-templates', SaleTemplateController::class);
-    });
-
-    Route::get('/clear-cache', function () {
-        Artisan::call('cache:clear');
-        Artisan::call('config:clear');
-        Artisan::call('route:clear');
-        Artisan::call('view:clear');
-        Artisan::call('event:clear');
-        Artisan::call('optimize:clear');
-
-        return 'All caches cleared and configurations updated!';
-    })->middleware('superadmin');
-
-    Route::get('/check-update', function () {
-        return 'Update';
-    });
-
-    Route::middleware('superadmin')->group(function () {
-        Route::get('/api/backups', [BackupController::class, 'listBackups'])->name('backups.list');
-        Route::delete('/api/backups/{file}', [BackupController::class, 'deleteBackup'])
-            ->where('file', '[A-Za-z0-9._-]+')
-            ->name('backups.delete');
-        Route::get('/download-backup/{file}', [BackupController::class, 'download'])->name('backups.download');
-        Route::get('/backup-now', [BackupController::class, 'downloadBackupZip'])->name('backups.download-now');
-    });
-
-    Route::post('/test-mail', function (Request $request) {
-        Mail::raw('Test email', function ($message) use ($request) {
-            $message->to($request->input('test_mail'))->subject('Mail received');
-        });
-
-        return 'Mail sent';
-    })->middleware('superadmin');
 });
 
 require __DIR__.'/auth.php';

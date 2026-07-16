@@ -310,26 +310,40 @@ class InventoryController extends Controller
 
         $sourceStoreId = (int) $request->source_store_id;
         $destinationStoreId = (int) $request->destination_store_id;
-        $quantity = (int) $request->quantity;
+        $quantity = (float) $request->quantity;
         $inventoryItemId = (int) $request->inventory_item_id;
 
         DB::beginTransaction();
         try {
             $sourceStock = InventoryItemStore::where('inventory_item_id', $inventoryItemId)
                 ->where('store_id', $sourceStoreId)
+                ->lockForUpdate()
                 ->first();
 
             if (! $sourceStock || $sourceStock->quantity < $quantity) {
+                DB::rollBack();
+
                 return response()->json([
                     'success' => false,
                     'message' => 'Insufficient stock in source store',
                 ], 422);
             }
 
-            $destinationStock = InventoryItemStore::updateOrCreate(
-                ['inventory_item_id' => $inventoryItemId, 'store_id' => $destinationStoreId],
-                ['quantity' => DB::raw('COALESCE(quantity, 0) + '.$quantity)],
-            );
+            $destinationStock = InventoryItemStore::where('inventory_item_id', $inventoryItemId)
+                ->where('store_id', $destinationStoreId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($destinationStock) {
+                $destinationStock->quantity = (float) $destinationStock->quantity + $quantity;
+                $destinationStock->save();
+            } else {
+                InventoryItemStore::create([
+                    'inventory_item_id' => $inventoryItemId,
+                    'store_id' => $destinationStoreId,
+                    'quantity' => $quantity,
+                ]);
+            }
 
             $sourceStock->quantity -= $quantity;
             $sourceStock->save();

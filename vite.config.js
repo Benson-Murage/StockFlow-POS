@@ -3,7 +3,7 @@ import laravel from 'laravel-vite-plugin';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
     server: {
         host: '0.0.0.0',
         port: 5173,
@@ -21,6 +21,9 @@ export default defineConfig({
     ],
     esbuild: {
         jsx: 'automatic',
+        // Strip stray console.* and debugger statements from production builds only.
+        // They remain available during local development (npm run dev).
+        drop: mode === 'production' ? ['console', 'debugger'] : [],
     },
     build: {
         rollupOptions: {
@@ -29,4 +32,4 @@ export default defineConfig({
             ],
         },
     },
-});
+}));

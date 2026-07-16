@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import { Head, usePage } from "@inertiajs/react";
 import { renderBarcodeTemplate, generateBarcodeInTemplate } from "@/lib/barcodeTemplateRenderer";
 
@@ -83,7 +84,7 @@ export default function ProoductBarcode({
     return (
         <>
             <Head title="Barcode" />
-            <div dangerouslySetInnerHTML={{ __html: renderedTemplate }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedTemplate) }} />
         </>
     );
 }

@@ -31,7 +31,7 @@ export default function UserFormDialog({ open, handleClose, user, stores, roles 
           email: '',
           password: '',
           user_name: '',
-          user_role: 'user',
+          user_role: 'cashier',
           store_id: stores[0].id,
         });
       }
