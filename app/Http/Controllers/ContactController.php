@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Store;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 
 class ContactController extends Controller
@@ -81,10 +82,8 @@ class ContactController extends Controller
 
     public function update(Request $request, $id)
     {
-        // Find the contact by ID or fail with a 404
         $contact = Contact::findOrFail($id);
 
-        // Validate and update the contact in one step
         $contact->update($request->validate([
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',
@@ -94,11 +93,71 @@ class ContactController extends Controller
             'type' => 'required|string|in:customer,vendor',
         ]));
 
-        // Return a success response
         return response()->json([
             'status' => 'success',
             'message' => 'Contact updated successfully',
             'data' => $contact,
+        ], 200);
+    }
+
+    public function loyaltyPoints(Request $request, $id)
+    {
+        $contact = Contact::findOrFail($id);
+
+        $points = collect();
+        if (Schema::hasTable('loyalty_point_transactions')) {
+            $points = $contact->loyaltyPointTransactions()
+                ->with('creator', 'store')
+                ->latest()
+                ->paginate(50);
+        }
+
+        $stores = Store::select('id', 'name')->get();
+
+        return Inertia::render('Contact/Partial/LoyaltyPoints', [
+            'contact' => $contact,
+            'points' => $points,
+            'stores' => $stores,
+        ]);
+    }
+
+    public function addLoyaltyPoints(Request $request, $id)
+    {
+        $contact = Contact::findOrFail($id);
+
+        $validated = $request->validate([
+            'type' => 'required|string|in:earn,redeem,adjust,bonus,penalty',
+            'points' => 'required|integer|min:1',
+            'reference_type' => 'nullable|string|max:255',
+            'reference_id' => 'nullable|integer',
+            'notes' => 'nullable|string|max:1000',
+            'value' => 'nullable|numeric',
+            'store_id' => 'nullable|exists:stores,id',
+        ]);
+
+        if ($validated['type'] === 'redeem' && $contact->loyalty_points < $validated['points']) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Insufficient loyalty points',
+            ], 422);
+        }
+
+        $transaction = $contact->addLoyaltyPoints(
+            $validated['points'],
+            $validated['type'],
+            $validated['reference_type'] ?? null,
+            $validated['reference_id'] ?? null,
+            $validated['notes'] ?? null,
+            $validated['value'] ?? null,
+            $validated['store_id'] ?? null,
+            auth()->id()
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Loyalty points updated successfully',
+            'data' => $transaction,
+            'new_balance' => $contact->fresh()->loyalty_points,
         ], 200);
     }
 }

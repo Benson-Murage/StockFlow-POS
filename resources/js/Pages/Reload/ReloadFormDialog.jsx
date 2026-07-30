@@ -40,8 +40,7 @@ export default function ReloadFormDialog({ open, setOpen, reloadData, refreshRel
                 setOpen(false);
                 refreshReloads(window.location.pathname)
             })
-            .catch((error) => {
-                console.error("Submission failed:", error.response);
+         .catch((error) => {
                 Swal.fire({
                     title: "Error!",
                     text: error.response?.data?.message || "An error occurred while saving.",

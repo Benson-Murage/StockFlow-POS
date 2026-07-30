@@ -65,7 +65,6 @@ export default function Collection({ collections }) {
       setOpen(true);
     }
     else if (action === "delete") {
-      console.log(collection.id);
       Swal.fire({
         title: 'Are you sure?',
         text: "You won't be able to revert this!",
@@ -86,9 +85,8 @@ export default function Collection({ collections }) {
               );
               router.reload();
             })
-            .catch((error) => {
-              console.error(error);
-              Swal.fire(
+             .catch((error) => {
+               Swal.fire(
                 'Error!',
                 'Something went wrong.',
                 'error'

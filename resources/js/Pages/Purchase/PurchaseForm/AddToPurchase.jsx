@@ -83,9 +83,8 @@ export default function AddToPurchase({
                 text: errorMessages,
                 icon: "error",
                 showConfirmButton: true,
-            });
-            console.error(error);
-        }).finally(() => {
+             });
+         }).finally(() => {
             setLoading(false); // Reset submitting state
         });
         // addToCart(formState,formState.quantity)

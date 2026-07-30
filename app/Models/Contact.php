@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Traits\Userstamps;
+use App\Models\LoyaltyPointTransaction;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -99,5 +100,37 @@ class Contact extends Model
     public function getTotalPurchasesAttribute()
     {
         return $this->purchases()->sum('total_amount');
+    }
+
+    public function loyaltyPointTransactions()
+    {
+        return $this->hasMany(LoyaltyPointTransaction::class);
+    }
+
+    public function addLoyaltyPoints(int $points, string $type = 'earn', ?string $referenceType = null, ?int $referenceId = null, ?string $notes = null, ?float $value = null, ?int $storeId = null, ?int $userId = null): LoyaltyPointTransaction
+    {
+        if ($points < 0) {
+            throw new \InvalidArgumentException('Points must be non-negative for earn/bonus types');
+        }
+
+        $transaction = $this->loyaltyPointTransactions()->create([
+            'type' => $type,
+            'points' => $points,
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
+            'notes' => $notes,
+            'value' => $value,
+            'store_id' => $storeId,
+            'created_by' => $userId ?? auth()->id(),
+        ]);
+
+        if (in_array($type, ['earn', 'bonus', 'adjust'])) {
+            $this->increment('loyalty_points', $points);
+        } elseif ($type === 'redeem' || $type === 'penalty') {
+            $newPoints = max(0, $this->loyalty_points - $points);
+            $this->update(['loyalty_points' => $newPoints]);
+        }
+
+        return $transaction;
     }
 }

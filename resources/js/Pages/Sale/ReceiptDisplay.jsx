@@ -36,7 +36,6 @@ export function ReceiptDisplay({
     autoTriggerPrint = false,
     hideActionButtons = false
 }) {
-    console.log('ReceiptDisplay props:', { sale, salesItems, settings, user_name, credit_sale });
     const contentRef = useRef(null);
     const reactToPrintFn = useReactToPrint({ contentRef });
     const [receiptNo, setReceiptNo] = useState(sale ? ' ' + sale.sale_prefix + "/" + sale.invoice_number : '');
@@ -117,9 +116,7 @@ export function ReceiptDisplay({
                 dpr: 2,
             });
 
-            console.log('Image downloaded successfully!');
-        } catch (error) {
-            console.error('Failed to capture and download:', error);
+         } catch (error) {
         } finally {
             document.body.removeChild(elementToCapture);
         }

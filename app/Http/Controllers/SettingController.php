@@ -286,6 +286,7 @@ class SettingController extends Controller
                 'enable_flat_item_discount' => $request->input('enable_flat_item_discount'),
                 'mpesa_enabled' => $request->input('mpesa_enabled', 'off'),
                 'scan_mode' => $request->input('scan_mode', 'off'),
+                'ticker_message' => $request->input('ticker_message'),
             ];
             $settingsData['misc_settings'] = json_encode($miscSettings);
         } elseif ($setting_type == 'modules') {
@@ -306,12 +307,65 @@ class SettingController extends Controller
             $settingsData['telegram_settings'] = json_encode($miscSettings);
         } elseif ($setting_type == 'loyalty_points_settings') {
             $loyaltyPointsSettings = [
-                'amount_per_point' => $request->input('amount_per_point'), // 50 KSh = 1 point
-                'max_points_per_purchase' => $request->input('max_points_per_purchase'), // Max points per purchase
-                'points_expiration_days' => $request->input('points_expiration_days'), // Days before points expire
-                'min_points_for_redeem' => $request->input('min_points_for_redeem'), // Min points for redemption
+                'amount_per_point' => $request->input('amount_per_point'),
+                'max_points_per_purchase' => $request->input('max_points_per_purchase'),
+                'points_expiration_days' => $request->input('points_expiration_days'),
+                'min_points_for_redeem' => $request->input('min_points_for_redeem'),
             ];
             $settingsData['loyalty_points_settings'] = json_encode($loyaltyPointsSettings);
+        } elseif ($setting_type == 'theme_settings') {
+            $themeSettings = [
+                'primary_color' => $request->input('primary_color'),
+                'secondary_color' => $request->input('secondary_color'),
+                'accent_color' => $request->input('accent_color'),
+                'font_family' => $request->input('font_family'),
+                'dark_mode' => $request->input('dark_mode'),
+                'logo_url' => $request->input('logo_url'),
+                'layout_density' => $request->input('layout_density'),
+            ];
+            $settingsData['theme_settings'] = json_encode($themeSettings);
+        } elseif ($setting_type == 'keyboard_shortcuts') {
+            $shortcuts = $request->input('shortcuts', []);
+            $settingsData['keyboard_shortcuts'] = json_encode($shortcuts);
+        } elseif ($setting_type == 'pos_layout') {
+            $posLayout = [
+                'product_grid_columns' => $request->input('product_grid_columns'),
+                'cart_position' => $request->input('cart_position'),
+                'button_size' => $request->input('button_size'),
+                'show_customer_panel' => $request->input('show_customer_panel'),
+                'show_search_bar' => $request->input('show_search_bar'),
+                'show_product_images' => $request->input('show_product_images'),
+                'show_category_filters' => $request->input('show_category_filters'),
+                'cart_view_mode' => $request->input('cart_view_mode'),
+                'large_text_mode' => $request->input('large_text_mode'),
+            ];
+            $settingsData['pos_layout'] = json_encode($posLayout);
+        } elseif ($setting_type == 'custom_fields') {
+            $customFields = $request->input('custom_fields', []);
+            $settingsData['custom_fields'] = json_encode($customFields);
+        } elseif ($setting_type == 'bulk_editor') {
+            $bulkSettings = [
+                'default_price_increment' => $request->input('default_price_increment'),
+                'default_margin_percentage' => $request->input('default_margin_percentage'),
+            ];
+            $settingsData['bulk_editor'] = json_encode($bulkSettings);
+        } elseif ($setting_type == 'multi_currency') {
+            $multiCurrencySettings = [
+                'base_currency' => $request->input('base_currency'),
+                'base_currency_code' => $request->input('base_currency_code'),
+                'base_currency_symbol' => $request->input('base_currency_symbol'),
+                'exchange_rate_source' => $request->input('exchange_rate_source'),
+                'auto_update_rates' => $request->input('auto_update_rates'),
+                'show_original_price' => $request->input('show_original_price'),
+            ];
+            $settingsData['multi_currency'] = json_encode($multiCurrencySettings);
+        } elseif ($setting_type == 'timezone') {
+            $timezoneSettings = [
+                'app_timezone' => $request->input('app_timezone'),
+                'user_timezone' => $request->input('user_timezone'),
+                'auto_detect_timezone' => $request->input('auto_detect_timezone'),
+            ];
+            $settingsData['timezone'] = json_encode($timezoneSettings);
         }
 
         foreach ($settingsData as $metaKey => $metaValue) {

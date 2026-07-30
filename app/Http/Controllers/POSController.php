@@ -2,21 +2,27 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CashLog;
 use App\Models\Charge;
 use App\Models\Collection;
 use App\Models\Contact;
-use App\Models\MpesaPayment;
 use App\Models\Product;
-use App\Models\ProductStock;
-use App\Models\ReloadAndBillMeta;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Setting;
 use App\Models\Store;
 use App\Models\Transaction;
+use App\Models\CashLog;
+use App\Models\MpesaPayment;
+use App\Models\ProductStock;
+use App\Models\ReloadAndBillMeta;
+use App\Services\CheckoutService;
+use App\Services\DiscountService;
+use App\Services\InventoryService;
 use App\Services\MpesaService;
 use App\Services\ReceiptDataService;
+use App\Services\ReceiptService;
+use App\Services\ReturnService;
+use App\Services\SaleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +34,28 @@ use Inertia\Inertia;
 
 class POSController extends Controller
 {
+    protected CheckoutService $checkoutService;
+    protected DiscountService $discountService;
+    protected InventoryService $inventoryService;
+    protected ReceiptService $receiptService;
+    protected ReturnService $returnService;
+    protected SaleService $saleService;
+
+    public function __construct(
+        CheckoutService $checkoutService,
+        DiscountService $discountService,
+        InventoryService $inventoryService,
+        ReceiptService $receiptService,
+        ReturnService $returnService,
+        SaleService $saleService
+    ) {
+        $this->checkoutService = $checkoutService;
+        $this->discountService = $discountService;
+        $this->inventoryService = $inventoryService;
+        $this->receiptService = $receiptService;
+        $this->returnService = $returnService;
+        $this->saleService = $saleService;
+    }
     /**
      * Check if MPesa is properly configured (not just non-empty, but also not dummy values)
      */
@@ -754,7 +782,15 @@ class POSController extends Controller
 
             DB::commit();
 
-            $receiptData = $mpesaPending ? null : ReceiptDataService::getReceiptData($sale->id);
+            try {
+                $receiptData = $mpesaPending ? null : ReceiptDataService::getReceiptData($sale->id);
+            } catch (\Throwable $e) {
+                Log::warning('Receipt generation failed', [
+                    'sale_id' => $sale->id,
+                    'error' => $e->getMessage(),
+                ]);
+                $receiptData = null;
+            }
 
             return response()->json([
                 'message' => $mpesaPending

@@ -8,12 +8,20 @@ use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\Sale;
 use App\Models\Transaction;
+use App\Services\CheckoutService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class SyncController extends Controller
 {
+    protected CheckoutService $checkoutService;
+
+    public function __construct(CheckoutService $checkoutService)
+    {
+        $this->checkoutService = $checkoutService;
+    }
+
     private const ALLOWED_TABLES = ['products', 'contacts', 'charges', 'stock', 'sales'];
 
     /**
@@ -671,12 +679,9 @@ class SyncController extends Controller
             'payments' => $payments, // Mapped from transactions
         ];
 
-        // Create request with data
-        $checkoutRequest->replace($requestData);
-
-        // Call POSController checkout method
-        $posController = new POSController;
-        $response = $posController->checkout($checkoutRequest);
+        // Call CheckoutService to process the sale
+        $checkoutRequest->merge($requestData);
+        $response = $this->checkoutService->processCheckout($checkoutRequest);
 
         // Check if response is successful
         $responseData = $response->getData();

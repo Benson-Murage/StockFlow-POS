@@ -45,8 +45,7 @@ export default function SalaryFormDialog({ open, setOpen, employee, stores, refr
                 refreshEmployees(window.location.pathname)
                 setOpen(false)
             })
-            .catch((error) => {
-                console.error("Submission failed:", error.response);
+         .catch((error) => {
                 Swal.fire({
                     title: "Error!",
                     text: error.response?.data?.message || "An error occurred while saving.",

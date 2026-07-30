@@ -31,6 +31,12 @@ import TelegramSetting from "./Partials/TelegramSetting";
 import LoyaltyPointsSetting from "./Partials/LoyaltyPointsSetting";
 import CurrencySetting from "./Partials/CurrencySetting";
 import BarcodeTemplateEditor from "./Partials/BarcodeTemplateEditor";
+import ThemeSetting from "./Partials/ThemeSetting";
+import KeyboardShortcutSetting from "./Partials/KeyboardShortcutSetting";
+import PosLayoutSetting from "./Partials/PosLayoutSetting";
+import CustomFieldsSetting from "./Partials/CustomFieldsSetting";
+import MultiCurrencySetting from "./Partials/MultiCurrencySetting";
+import TimezoneSetting from "./Partials/TimezoneSetting";
 
 const VisuallyHiddenInput = styled("input")({
     clip: "rect(0 0 0 0)",
@@ -112,8 +118,7 @@ export default function Setting({ settings }) {
             try {
                 const parsed = JSON.parse(settings.currency_settings);
                 currencySettings = { ...currencySettings, ...parsed };
-            } catch (error) {
-                console.error("Failed to parse currency settings:", error);
+             } catch (error) {
             }
         }
 
@@ -161,8 +166,7 @@ export default function Setting({ settings }) {
                 Object.entries(parsedSettings).forEach(([key, value]) => {
                     initialBarcodeSettings.set(key, value);
                 });
-            } catch (error) {
-                console.error("Failed to parse barcode settings:", error);
+             } catch (error) {
             }
         }
 
@@ -234,8 +238,7 @@ export default function Setting({ settings }) {
                 // Refresh settings from server
                 window.location.reload();
             })
-            .catch((error) => {
-                console.error("Submission failed with errors:", error);
+             .catch((error) => {
             });
     };
 
@@ -261,10 +264,17 @@ export default function Setting({ settings }) {
                         <Tab label="RECEIPT" value="receipt" />
                         <Tab label="BARCODE" value="barcode" />
                         <Tab label="CURRENCY" value="currency" />
+                        <Tab label="MULTI-CURRENCY" value="multi_currency" />
+                        <Tab label="TIMEZONE" value="timezone" />
                         <Tab label="MISC" value="misc" />
                         <Tab label="MODULES" value="modules" />
+                        <Tab label="THEME" value="theme" />
+                        <Tab label="POS LAYOUT" value="pos_layout" />
+                        <Tab label="SHORTCUTS" value="keyboard_shortcuts" />
+                        <Tab label="CUSTOM FIELDS" value="custom_fields" />
                         <Tab label="MAIL" value="mail" />
                         <Tab label="TELEGRAM" value="telegram" />
+                        <Tab label="LOYALTY" value="loyalty" />
                     </Tabs>
                 </Box>
 
@@ -672,6 +682,24 @@ export default function Setting({ settings }) {
                 </TabPanel>
                 <TabPanel value={tabValue} index={'loyalty'}>
                     <LoyaltyPointsSetting handleSubmit={handleSubmit} settingFormData={settingFormData} handleChange={handleChange} setSettingFormData={setSettingFormData} settings={settings} />
+                </TabPanel>
+                <TabPanel value={tabValue} index={'theme'}>
+                    <ThemeSetting handleSubmit={handleSubmit} settingFormData={settingFormData} handleChange={handleChange} setSettingFormData={setSettingFormData} settings={settings} />
+                </TabPanel>
+                <TabPanel value={tabValue} index={'keyboard_shortcuts'}>
+                    <KeyboardShortcutSetting handleSubmit={handleSubmit} settingFormData={settingFormData} handleChange={handleChange} setSettingFormData={setSettingFormData} settings={settings} />
+                </TabPanel>
+                <TabPanel value={tabValue} index={'pos_layout'}>
+                    <PosLayoutSetting handleSubmit={handleSubmit} settingFormData={settingFormData} handleChange={handleChange} setSettingFormData={setSettingFormData} settings={settings} />
+                </TabPanel>
+                <TabPanel value={tabValue} index={'custom_fields'}>
+                    <CustomFieldsSetting handleSubmit={handleSubmit} settingFormData={settingFormData} handleChange={handleChange} setSettingFormData={setSettingFormData} settings={settings} />
+                </TabPanel>
+                <TabPanel value={tabValue} index={'multi_currency'}>
+                    <MultiCurrencySetting handleSubmit={handleSubmit} settingFormData={settingFormData} handleChange={handleChange} setSettingFormData={setSettingFormData} settings={settings} />
+                </TabPanel>
+                <TabPanel value={tabValue} index={'timezone'}>
+                    <TimezoneSetting handleSubmit={handleSubmit} settingFormData={settingFormData} handleChange={handleChange} setSettingFormData={setSettingFormData} settings={settings} />
                 </TabPanel>
             </Box>
         </AuthenticatedLayout>

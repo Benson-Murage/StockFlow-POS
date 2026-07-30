@@ -48,6 +48,15 @@ class Purchase extends Model
         return $this->belongsTo(Store::class, 'store_id');
     }
 
+    public function scopeDateFilter($query, $start_date, $end_date)
+    {
+        if (! empty($start_date) && ! empty($end_date)) {
+            return $query->whereBetween('purchase_date', [$start_date, $end_date]);
+        }
+
+        return $query;
+    }
+
     /**
      * Get all purchase items
      */

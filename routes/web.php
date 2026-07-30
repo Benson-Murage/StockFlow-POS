@@ -72,6 +72,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('permission:dashboard')->name('dashboard');
     Route::post('/dashboard/summary', [DashboardController::class, 'getDashboardSummary'])->middleware('permission:dashboard')->name('dashboard.summary');
     Route::post('/dashboard/sold-items-summary', [DashboardController::class, 'getSoldItemsSummary'])->middleware('permission:dashboard');
+    Route::get('/dashboard/widgets', function () {
+        return Inertia::render('Dashboard/DashboardWidgetManager');
+    })->middleware('permission:dashboard')->name('dashboard.widgets');
 
     Route::middleware('superadmin')->group(function () {
         Route::get('/audit-log', [AuditController::class, 'index'])->name('audit.index');
@@ -114,6 +117,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/product/{batch_id}/barcode', [ProductController::class, 'getBarcode'])->name('products.barcode');
         Route::get('/product/{batch_id}/barcode-v2', [ProductController::class, 'barcodeV2'])->name('products.barcode-v2');
         Route::get('/api/products/{product_id}/batches', [ProductController::class, 'getBatches'])->name('products.getBatches');
+        Route::get('/products/bulk-editor', function () {
+            $products = \App\Models\Product::with(['batches', 'collections'])->paginate(100);
+            $collections = \App\Models\Collection::select('id', 'name')->get();
+            return Inertia::render('Products/BulkProductEditor', [
+                'products' => $products,
+                'collections' => $collections,
+            ]);
+        })->name('products.bulk-editor');
+        Route::post('/products/bulk-update', [ProductController::class, 'bulkUpdate'])->name('products.bulk-update');
     });
 
     Route::middleware('permission:pos')->group(function () {
@@ -131,6 +143,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/vendors', [ContactController::class, 'index'])->defaults('type', 'vendor')->name('vendors.index');
         Route::post('/contact', [ContactController::class, 'store'])->name('contacts.store');
         Route::post('/contact/{id}', [ContactController::class, 'update'])->name('contacts.update');
+        Route::get('/contact/{id}/loyalty-points', [ContactController::class, 'loyaltyPoints'])->name('contacts.loyalty.points');
+        Route::post('/contact/{id}/loyalty-points', [ContactController::class, 'addLoyaltyPoints'])->name('contacts.loyalty.add');
     });
 
     Route::middleware('permission:sales')->group(function () {
@@ -159,6 +173,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/inventory-purchase', [InventoryController::class, 'inventoryPurchaseStore']);
         Route::get('/inventory-logs', [InventoryController::class, 'inventoryLogs']);
         Route::post('/inventory-transfer', [InventoryController::class, 'inventoryTransfer'])->name('inventory.transfer');
+        Route::get('/inventory-transfer', [InventoryController::class, 'inventoryTransferPage'])->name('inventory.transfer.page');
     });
 
     Route::middleware('permission:payments')->group(function () {
@@ -178,6 +193,38 @@ Route::middleware(['auth'])->group(function () {
         Route::get('reports/{id}/customer', [ReportController::class, 'getCustomerReport'])->name('reports.customer');
         Route::get('reports/{id}/vendor', [ReportController::class, 'getVendorReport'])->name('reports.vendor');
         Route::get('reports/summary-report', [ReportController::class, 'getSummaryReport'])->name('reports.summary');
+        Route::get('reports/profit-loss', [ReportController::class, 'getProfitLossReport'])->name('reports.profit-loss');
+        Route::get('reports/inventory-analytics', [ReportController::class, 'getInventoryAnalytics'])->name('reports.inventory-analytics');
+        Route::get('reports/product-velocity', [ReportController::class, 'getProductVelocityReport'])->name('reports.product-velocity');
+        Route::get('reports/branch-performance', [ReportController::class, 'getBranchPerformanceReport'])->name('reports.branch-performance');
+        Route::get('reports/cashier-performance', [ReportController::class, 'getCashierPerformanceReport'])->name('reports.cashier-performance');
+        Route::get('reports/purchase-analytics', [ReportController::class, 'getPurchaseAnalytics'])->name('reports.purchase-analytics');
+        Route::get('reports/expense-analytics', [ReportController::class, 'getExpenseAnalytics'])->name('reports.expense-analytics');
+        Route::get('reports/saved', [ReportController::class, 'getSavedReports'])->name('reports.saved');
+        Route::get('reports/scheduled', function () {
+            return Inertia::render('Reports/ScheduledReports');
+        })->name('reports.scheduled');
+        Route::get('reports/templates', function () {
+            $reports = \App\Models\Setting::where('meta_key', 'like', 'report_%')->get()->map(function ($setting) {
+                $data = json_decode($setting->meta_value, true);
+                return [
+                    'id' => $data['id'] ?? str_replace('report_', '', $setting->meta_key),
+                    'name' => $data['name'] ?? $setting->meta_key,
+                    'type' => $data['type'] ?? 'custom',
+                    'created_at' => $data['created_at'] ?? $setting->updated_at,
+                    'meta_key' => $setting->meta_key,
+                ];
+            })->values();
+            return Inertia::render('Reports/ReportBuilderList', ['reports' => $reports]);
+        })->name('reports.templates');
+        Route::delete('reports/saved/{id}', [ReportController::class, 'deleteSavedReport'])->name('reports.saved.delete');
+        Route::get('reports/saved/{id}/run', [ReportController::class, 'runSavedReport'])->name('reports.saved.run');
+        Route::get('reports/export', [ReportController::class, 'exportReport'])->name('reports.export');
+        Route::get('reports/builder', function () {
+            return Inertia::render('Reports/ReportBuilder');
+        })->name('reports.builder');
+        Route::get('reports/builder/preview', [ReportController::class, 'builderPreview'])->name('reports.builder.preview');
+        Route::post('reports/builder', [ReportController::class, 'builderStore'])->name('reports.builder.store');
         Route::post('/getorderdetails/{type}', [ReportController::class, 'viewOrderDetails']);
     });
 
@@ -271,6 +318,18 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/settings/module/{action}', [SettingController::class, 'updateModule']);
         Route::post('/settings/get-template', [SettingController::class, 'getTemplate'])->name('settings.gettemplate');
 
+        Route::get('/settings/email-templates', function () {
+            return Inertia::render('Settings/EmailTemplateDesigner');
+        })->name('settings.email-templates');
+
+        Route::get('/settings/sms-templates', function () {
+            return Inertia::render('Settings/SmsTemplateDesigner');
+        })->name('settings.sms-templates');
+
+        Route::get('/settings/workflow-automation', function () {
+            return Inertia::render('Settings/WorkflowAutomation');
+        })->name('settings.workflow-automation');
+
         Route::get('/api/barcode-template', [SettingController::class, 'getBarcodeTemplate'])->name('barcode.template.get');
         Route::post('/api/barcode-template', [SettingController::class, 'saveBarcodeTemplate'])->name('barcode.template.save');
         Route::post('/api/barcode-template/preview', [SettingController::class, 'renderBarcodeTemplatePreview'])->name('barcode.template.preview');
@@ -282,6 +341,9 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/charges/{charge}', [ChargeController::class, 'update'])->name('charges.update');
         Route::delete('/charges/{charge}', [ChargeController::class, 'destroy'])->name('charges.destroy');
     });
+
+    Route::get('/charges/active', [ChargeController::class, 'getActive'])->name('charges.active');
+    Route::get('/charges/default', [ChargeController::class, 'getDefault'])->name('charges.default');
 
     Route::middleware('permission:expenses')->group(function () {
         Route::get('/expenses', [ExpenseController::class, 'index'])->name('expenses.index');
@@ -299,6 +361,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/salary-records', [SalaryRecordController::class, 'store']);
         Route::post('/salary/{id}/delete', [SalaryRecordController::class, 'delete']);
 
+        Route::get('/salary-records/{id}/adjustments', [SalaryRecordController::class, 'adjustments'])->name('salary.adjustments');
+        Route::post('/salary-records/{id}/adjustments', [SalaryRecordController::class, 'storeAdjustment'])->name('salary.adjustments.store');
+        Route::put('/salary-adjustments/{id}', [SalaryRecordController::class, 'updateAdjustment'])->name('salary.adjustments.update');
+        Route::delete('/salary-adjustments/{id}', [SalaryRecordController::class, 'destroyAdjustment'])->name('salary.adjustments.destroy');
+
         Route::post('/employee-balance', [EmployeeBalanceController::class, 'store']);
         Route::get('/employee-balance-log', [EmployeeBalanceController::class, 'balanceLog']);
     });
@@ -311,6 +378,14 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/user/{roleId}/role', [UserController::class, 'updateRole'])->name('user.updateRole');
         Route::post('/user/{id}', [UserController::class, 'update'])->name('user.update');
         Route::post('/users/{id}/deactivate', [UserController::class, 'userDeactivate'])->name('user.deactivate');
+        Route::get('/user/permission-builder', function () {
+            return Inertia::render('User/VisualPermissionBuilder');
+        })->name('user.permission-builder');
+    });
+
+    Route::middleware('auth')->group(function () {
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('notifications.unread-count');
     });
 });
 

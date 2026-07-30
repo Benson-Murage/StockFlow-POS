@@ -47,8 +47,7 @@ export const generateBarcodeInTemplate = (options) => {
             height,
             fontSize,
         });
-    } catch (error) {
-        console.error('Error generating barcode:', error);
+     } catch (error) {
     }
 };
 
@@ -77,9 +76,8 @@ export const fetchBarcodeTemplate = async () => {
         const response = await fetch('/api/barcode-template');
         const data = await response.json();
         return data.template || '';
-    } catch (error) {
-        console.error('Error fetching barcode template:', error);
-        return '';
+     } catch (error) {
+         return '';
     }
 };
 

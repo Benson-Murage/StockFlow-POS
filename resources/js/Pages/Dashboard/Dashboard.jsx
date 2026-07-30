@@ -57,8 +57,7 @@ export default function Dashboard({ data, logo, version, store_name }) {
             setTotalSales(total_sales);
             setExpenses(expenses);
             setInventoryPurchase(inventory_purchase);
-        } catch (error) {
-            console.error("Error fetching summary:", error);
+             } catch (error) {
         }
     };
 

@@ -34,4 +34,9 @@ class ProductStock extends Model
     {
         return $this->belongsTo(Store::class, 'store_id');
     }
+
+    public function scopeStoreId($query, $storeId)
+    {
+        return $query->when($storeId && $storeId != 'All', fn($q) => $q->where('store_id', $storeId));
+    }
 }

@@ -2,14 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { usePage, Head } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Box,  Grid, Button } from '@mui/material';
+import { Box,  Grid, Button, IconButton } from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PrintIcon from '@mui/icons-material/Print';
 import Swal from 'sweetalert2';
 import Alpine from 'alpinejs';
 import numeral from 'numeral';
 import Mustache from 'mustache';
+import { router } from '@inertiajs/react';
 const QuotationView = ({ quotation, template }) => {
     const [renderedTemplate, setRenderedTemplate] = useState('');
+
+    const handleBack = () => {
+        router.visit('/quotation');
+    };
 
     useEffect(() => {
         const renderTemplate = async () => {
@@ -22,9 +28,8 @@ const QuotationView = ({ quotation, template }) => {
                     window.Alpine = Alpine
                     Alpine.start();
                 }
-            } catch (error) {
-                console.error("Error rendering template:", error);
-                Swal.fire('Error', 'Failed to render template', 'error');
+             } catch (error) {
+                 Swal.fire('Error', 'Failed to render template', 'error');
             }
         };
         renderTemplate();
@@ -33,6 +38,11 @@ const QuotationView = ({ quotation, template }) => {
     return (
         <>
             <Head title="Quotation" />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                <IconButton onClick={handleBack} size="large" aria-label="Back to quotations">
+                    <ArrowBackIcon />
+                </IconButton>
+            </Box>
             <Grid container spacing={2} justifyContent="center" style={{ margin: '20px 0' }}>
                 <Grid size={12} style={{ textAlign: 'center' }}>
                     <div className="no-print print:hidden">

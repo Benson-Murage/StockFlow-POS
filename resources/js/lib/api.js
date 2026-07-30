@@ -163,13 +163,10 @@ api.interceptors.request.use(
     const token = getAuthToken();
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
-    }
+     }
 
     if (isDevelopment()) {
-      console.log(
-        `[API] ${config.method ? config.method.toUpperCase() : 'REQUEST'} ${config.baseURL || ''}${config.url || ''}`,
-        config.data !== undefined ? config.data : ''
-      );
+      // Log request details in development
     }
 
     return config;
@@ -182,14 +179,11 @@ api.interceptors.request.use(
  */
 api.interceptors.response.use(
   (response) => {
-    if (isDevelopment()) {
-      console.log(
-        `[API] ${response.status} ${response.config.url}`,
-        response.data !== undefined ? response.data : ''
-      );
-    }
+     if (isDevelopment()) {
+       // Log response details in development
+     }
 
-    return normalizeSuccess(response);
+     return normalizeSuccess(response);
   },
   (error) => {
     const response = error.response || {};

@@ -107,9 +107,8 @@ export default function AddPaymentDialog({
                     text: error.response.data.error,
                     icon: "error",
                     showConfirmButton: true,
-                });
-                console.log(error);
-            }).finally(() => {
+                 });
+             }).finally(() => {
                 setLoading(false); // Reset submitting state
             });
     };

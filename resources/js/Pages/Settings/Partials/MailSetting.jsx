@@ -18,8 +18,7 @@ const MailSetting = ({ handleSubmit, settingFormData, handleChange, setSettingFo
                 mail_from_name: parsedSettings.mail_from_name,
                 admin_email: parsedSettings.admin_email,
             });
-        } catch (error) {
-            console.error("Failed to parse mail settings:", error);
+         } catch (error) {
         }
     }, []);
 
@@ -150,11 +149,10 @@ const MailSetting = ({ handleSubmit, settingFormData, handleChange, setSettingFo
                             color="primary"
                             onClick={() => {
                                 axios.post('/test-mail', { test_mail: settingFormData.admin_email })
-                                    .then(response => {
-                                        alert('Test mail sent successfully!');
-                                    })
-                                    .catch(error => {
-                                        console.error("Error sending test mail:", error);
+                                     .then(response => {
+                                         alert('Test mail sent successfully!');
+                                     })
+                                     .catch(error => {
                                     });
                             }}
                         >

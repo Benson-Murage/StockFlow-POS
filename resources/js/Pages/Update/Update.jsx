@@ -59,9 +59,8 @@ export default function Update() {
                 axios.get('/clear-cache');
             });
 
-        } catch (error) {
-            console.log(error);
-            Swal.fire({
+         } catch (error) {
+             Swal.fire({
                 title: 'Error!',
                 text: error.response.data.error,
                 icon: 'error',

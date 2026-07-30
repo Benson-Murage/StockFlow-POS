@@ -174,32 +174,6 @@ export default function Employee({ employees, stores, }) {
     const [balanceModalOpen, setBalanceModalOpen] = useState(false)
     const [selectedEmployee, setSelectedEmployee] = useState(0)
 
-    // Debug: Log employee data to check if payroll fields are present
-    useEffect(() => {
-        if (!import.meta.env.DEV) return;
-
-        console.log('%c🔍 EMPLOYEE PAYROLL DATA DEBUG', 'background: #2196F3; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;');
-        console.log('Data Structure:', {
-            hasData: !!dataEmployees,
-            hasDataArray: !!dataEmployees?.data,
-            dataLength: dataEmployees?.data?.length || 0,
-        });
-
-        if (dataEmployees?.data?.length > 0) {
-            const first = dataEmployees.data[0];
-            console.log('%c📊 First Employee Data', 'background: #4CAF50; color: white; padding: 2px 6px; border-radius: 3px;', first);
-            console.log('%c💰 Payroll Fields', 'background: #FF9800; color: white; padding: 2px 6px; border-radius: 3px;', {
-                salary_records_count: first.salary_records_count ?? 'MISSING',
-                total_salary_paid: first.total_salary_paid ?? 'MISSING',
-                last_salary_date: first.last_salary_date ?? 'MISSING',
-                last_salary_amount: first.last_salary_amount ?? 'MISSING',
-            });
-            console.log('All field names:', Object.keys(first));
-        } else {
-            console.warn('%c⚠️ No employee data found', 'background: #f44336; color: white; padding: 4px 8px; border-radius: 4px;');
-        }
-    }, [dataEmployees]);
-
     const [searchTerms, setSearchTerms] = useState({
         start_date: '',
         end_date: '',
@@ -244,8 +218,7 @@ export default function Employee({ employees, stores, }) {
                             timerProgressBar: true,
                         });
                     })
-                    .catch((error) => {
-                        console.error("Deletion failed with errors:", error);
+                     .catch((error) => {
                     });
             }
         });

@@ -136,7 +136,6 @@ class SalaryRecordController extends Controller
 
     public function delete($id)
     {
-        // Find the salary record by ID
         $salaryRecord = SalaryRecord::find($id);
 
         if (! $salaryRecord) {
@@ -145,15 +144,12 @@ class SalaryRecordController extends Controller
 
         DB::beginTransaction();
         try {
-            // Check if the salary record was created with a "Cash Drawer" payment method
             if ($salaryRecord->salary_from == 'Cash Drawer') {
-                // Find the associated CashLog entry using reference_id
                 $cashLog = CashLog::where('reference_id', $salaryRecord->id)
-                    ->where('source', 'salary') // Ensure source is 'salary'
+                    ->where('source', 'salary')
                     ->first();
 
                 if ($cashLog) {
-                    // Delete the related CashLog entry
                     $cashLog->delete();
                 }
             }
@@ -161,18 +157,16 @@ class SalaryRecordController extends Controller
             if ($salaryRecord->adjusts_balance) {
                 $employee = Employee::find($salaryRecord->employee_id);
                 if ($employee) {
-                    $employee->increment('balance', $salaryRecord->net_salary); // Reverse the amount using increment
+                    $employee->increment('balance', $salaryRecord->net_salary);
                 }
             }
 
-            // Delete the salary record
             $salaryRecord->delete();
 
             DB::commit();
 
             return response()->json(['message' => 'Salary record and related CashLog deleted successfully'], 200);
         } catch (\Exception $e) {
-            // Rollback transaction in case of error
             DB::rollBack();
 
             Log::error('Transaction failed', [
@@ -182,7 +176,162 @@ class SalaryRecordController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            // Return error response
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function adjustments(Request $request, $id)
+    {
+        $salaryRecord = SalaryRecord::findOrFail($id);
+
+        $adjustments = $salaryRecord->adjustments()
+            ->with('creator')
+            ->latest()
+            ->paginate(50);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $adjustments,
+            'salary_record' => $salaryRecord,
+        ], 200);
+    }
+
+    public function storeAdjustment(Request $request, $id)
+    {
+        $salaryRecord = SalaryRecord::findOrFail($id);
+
+        $validated = $request->validate([
+            'type' => 'required|string|in:bonus,deduction,reimbursement,penalty,adjustment',
+            'amount' => 'required|numeric|min:0.01',
+            'reason' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $adjustment = $salaryRecord->adjustments()->create(array_merge(
+                $validated,
+                ['created_by' => auth()->id()]
+            ));
+
+            if ($validated['type'] === 'bonus' || $validated['type'] === 'reimbursement' || $validated['type'] === 'adjustment') {
+                $salaryRecord->increment('net_salary', $validated['amount']);
+            } elseif ($validated['type'] === 'deduction' || $validated['type'] === 'penalty') {
+                $newNet = max(0, $salaryRecord->net_salary - $validated['amount']);
+                $salaryRecord->update(['net_salary' => $newNet]);
+            }
+
+            if ($salaryRecord->adjusts_balance && ($validated['type'] === 'bonus' || $validated['type'] === 'adjustment')) {
+                $employee = Employee::find($salaryRecord->employee_id);
+                if ($employee) {
+                    $employee->increment('balance', $validated['amount']);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Adjustment added successfully',
+                'data' => $adjustment,
+                'new_net_salary' => $salaryRecord->fresh()->net_salary,
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            Log::error('Adjustment transaction failed', [
+                'error_message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function updateAdjustment(Request $request, $id)
+    {
+        $adjustment = SalaryAdjustment::findOrFail($id);
+        $salaryRecord = $adjustment->salaryRecord;
+
+        $validated = $request->validate([
+            'type' => 'required|string|in:bonus,deduction,reimbursement,penalty,adjustment',
+            'amount' => 'required|numeric|min:0.01',
+            'reason' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $oldAmount = $adjustment->amount;
+            $oldType = $adjustment->type;
+
+            $adjustment->update($validated);
+
+            if ($oldType === 'deduction' || $oldType === 'penalty') {
+                $salaryRecord->increment('net_salary', $oldAmount);
+            } else {
+                $salaryRecord->decrement('net_salary', $oldAmount);
+            }
+
+            if ($validated['type'] === 'deduction' || $validated['type'] === 'penalty') {
+                $newNet = max(0, $salaryRecord->net_salary - $validated['amount']);
+                $salaryRecord->update(['net_salary' => $newNet]);
+            } else {
+                $salaryRecord->increment('net_salary', $validated['amount']);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Adjustment updated successfully',
+                'data' => $adjustment,
+                'new_net_salary' => $salaryRecord->fresh()->net_salary,
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            Log::error('Adjustment update failed', [
+                'error_message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function destroyAdjustment(Request $request, $id)
+    {
+        $adjustment = SalaryAdjustment::findOrFail($id);
+        $salaryRecord = $adjustment->salaryRecord;
+
+        DB::beginTransaction();
+        try {
+            if ($adjustment->type === 'deduction' || $adjustment->type === 'penalty') {
+                $salaryRecord->increment('net_salary', $adjustment->amount);
+            } else {
+                $salaryRecord->decrement('net_salary', $adjustment->amount);
+            }
+
+            $adjustment->delete();
+
+            DB::commit();
+
+            return response()->json(['message' => 'Adjustment deleted successfully'], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            Log::error('Adjustment deletion failed', [
+                'error_message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }

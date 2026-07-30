@@ -79,8 +79,7 @@ export default function FormDialog({ open, handleClose, store }) {
         })
         handleClose(); // Close dialog on success
       },
-      onError: (errors) => {
-        console.error('Submission failed with errors:', errors);
+       onError: (errors) => {
       },
     });
   };

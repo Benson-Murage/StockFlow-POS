@@ -126,9 +126,8 @@ export default function Payment({ payments, transactionType, contacts, selected_
                                 timerProgressBar: true,
                             });
                         })
-                        .catch((error) => {
-                            Swal.fire({ title: error.response.data.error, showConfirmButton: true, icon: "error", })
-                            console.error("Deletion failed with errors:", error);
+                         .catch((error) => {
+                             Swal.fire({ title: error.response.data.error, showConfirmButton: true, icon: "error", })
                         });
                 }
             });

@@ -89,13 +89,11 @@ export default function Store({ stores, current_store_id, message }) {
 
     const changeSelectedStore = async (newStoreId) => {
         try {
-            const response = await axios.post("/change-store", {
-                store_id: newStoreId,
-            });
-            console.log(response.data.message); // Handle success message
-            router.reload({ only: ["stores", "current_store_id"] });
-        } catch (error) {
-            console.error("Error changing store ID:", error.response.data); // Handle error
+             const response = await axios.post("/change-store", {
+                 store_id: newStoreId,
+             });
+             router.reload({ only: ["stores", "current_store_id"] });
+         } catch (error) {
         }
     };
 
@@ -129,8 +127,7 @@ export default function Store({ stores, current_store_id, message }) {
                     });
                 }
             });
-        } catch (error) {
-            console.error("Error deleting store:", error);
+         } catch (error) {
         }
     };
 

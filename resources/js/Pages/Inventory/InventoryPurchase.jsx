@@ -108,8 +108,7 @@ const InventoryPurchase = ({ inventory_items, stores }) => {
                 });
                 location.reload();
             })
-            .catch((error) => {
-                console.error("Submission failed with errors:", error);
+             .catch((error) => {
             });
     }
 

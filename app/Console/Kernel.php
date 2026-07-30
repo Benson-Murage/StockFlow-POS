@@ -15,6 +15,9 @@ class Kernel extends ConsoleKernel
         // Clean up old backup files (keep last 30 days)
         $schedule->command('backup:cleanup')->dailyAt('03:00');
 
+        // Process scheduled reports every minute
+        $schedule->command('reports:process-scheduled')->everyMinute()->withoutOverlapping();
+
         // Process queued jobs every minute
         $schedule->command('queue:work --sleep=3 --tries=3 --max-time=3600')
             ->everyMinute()

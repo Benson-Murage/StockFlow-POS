@@ -19,9 +19,8 @@ export default function BackupFilesTab() {
         try {
             const response = await axios.get("/api/backups");
             setFiles(response.data.files || []);
-        } catch (err) {
-            setError("Failed to load backup files. Please try again.");
-            console.error("Backup listing error:", err);
+         } catch (err) {
+             setError("Failed to load backup files. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -38,10 +37,9 @@ export default function BackupFilesTab() {
         try {
             await axios.delete(`/api/backups/${encodeURIComponent(file.name)}`);
             setFiles((prev) => prev.filter((item) => item.name !== file.name));
-        } catch (err) {
-            const message = err.response?.data?.message || "Failed to delete backup file.";
-            setError(message);
-            console.error("Delete backup error:", err);
+         } catch (err) {
+             const message = err.response?.data?.message || "Failed to delete backup file.";
+             setError(message);
         } finally {
             setDeleting(null);
         }
@@ -65,10 +63,9 @@ export default function BackupFilesTab() {
             anchor.click();
             window.URL.revokeObjectURL(blobUrl);
             await fetchFiles();
-        } catch (err) {
-            const message = err.response?.data?.message || err.message || "Failed to generate backup.";
-            setError(message);
-            console.error("Backup now error:", err);
+         } catch (err) {
+             const message = err.response?.data?.message || err.message || "Failed to generate backup.";
+             setError(message);
         } finally {
             setRunningBackup(false);
         }

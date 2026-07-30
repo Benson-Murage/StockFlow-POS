@@ -67,7 +67,6 @@
 //                 const rendered = ejs.render(code, data);
 //                 setRenderedTemplate(rendered); // Store rendered HTML
 //             } catch (error) {
-//                 console.error("Error rendering template:", error);
 //             }
 //         };
 
@@ -99,7 +98,6 @@
 //             })
 //             .catch((error) => {
 //                 // Handle error
-//                 console.error("Error saving template:", error);
 //                 Swal.fire("Error", "Failed to update template!", "error");
 //             });
 //     };

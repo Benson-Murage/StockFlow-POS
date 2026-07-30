@@ -78,10 +78,8 @@ export default function InventoryTransactionDialog({
                 setInventoryTransactionForm(inventoryTransactionFormState);
                 setOpen(false)
             })
-            .catch((error) => {
-                console.error("Submission failed with errors:", error);
-                console.log(formJson);
-            });
+             .catch((error) => {
+             });
     };
 
     return (

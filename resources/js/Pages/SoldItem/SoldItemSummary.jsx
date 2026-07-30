@@ -38,8 +38,7 @@ export default function SoldItemSummary({ sold_items }) {
       onSuccess: (response) => {
         if (response?.props?.sold_items) {
           setSoldItemsData(response.props.sold_items);
-        } else {
-          console.error("Missing sold_items in the response.");
+         } else {
         }
       },
     };

@@ -1,0 +1,29 @@
+parameters:
+    level: 5
+    paths:
+        - app
+        - tests/Unit
+    checkGenericClassInNonGenericObjectType: false
+    reportUnmatchedIgnoredErrors: false
+    bootstrapFiles:
+        - vendor/autoload.php
+    memoryLimit: 512M
+    checkUnusedVariables: true
+    checkUnusedFunctionArguments: true
+    checkNullables: true
+    noProgress: false
+    errorFormat: table
+    colours: true
+    debug: false
+    tip: true
+    fileExtensions:
+        - php
+    excludePaths:
+        - vendor/*
+        - config/*
+        - routes/*
+        - database/*
+        - storage/*
+
+includes:
+    - vendor/nunomaduro/larastan/extension.neon

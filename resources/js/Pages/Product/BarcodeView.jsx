@@ -2,14 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { sanitizeHtml } from '@/lib/sanitizeHtml';
 import { usePage, Head } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Box,  Grid, Button } from '@mui/material';
+import { Box, Grid, Button, IconButton } from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PrintIcon from '@mui/icons-material/Print';
 import Swal from 'sweetalert2';
 import Alpine from 'alpinejs';
 import numeral from 'numeral';
 import Mustache from 'mustache';
+import { router } from '@inertiajs/react';
 const BarcodeView = ({ product, template, barcode_settings, }) => {
     const [renderedTemplate, setRenderedTemplate] = useState('');
+
+    const handleBack = () => {
+        router.visit('/products');
+    };
 
     useEffect(() => {
         const renderTemplate = async () => {
@@ -22,8 +28,7 @@ const BarcodeView = ({ product, template, barcode_settings, }) => {
                     window.Alpine = Alpine
                     Alpine.start();
                 }
-            } catch (error) {
-                console.error("Error rendering template:", error);
+             } catch (error) {
                 Swal.fire('Error', 'Failed to render template', 'error');
             }
         };
@@ -33,9 +38,13 @@ const BarcodeView = ({ product, template, barcode_settings, }) => {
     return (
         <>
             <Head title="Barcode" />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                <IconButton onClick={handleBack} size="large" aria-label="Back to products">
+                    <ArrowBackIcon />
+                </IconButton>
+            </Box>
             <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedTemplate) }} />
         </>
-
     );
 };
 

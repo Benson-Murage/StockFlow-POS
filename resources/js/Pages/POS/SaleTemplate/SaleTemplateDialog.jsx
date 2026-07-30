@@ -54,10 +54,13 @@ export default function SaleTemplateDialog({open, setOpen}) {
                 emptyCart();
             })
             .catch((error) => {
-                console.log(error);
+                console.error('Failed to save sale template', error);
+                Swal.fire({
+                    title: 'Error',
+                    text: 'Failed to save sale template. Please try again.',
+                    icon: 'error',
+                });
             });
-        // Close the dialog
-        // setOpen(false);
     };
 
     return (

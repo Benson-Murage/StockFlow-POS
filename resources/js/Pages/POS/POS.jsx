@@ -51,15 +51,76 @@ const DrawerFooter = styled("div")(({ theme }) => ({
     zIndex: "999",
 }));
 
-function POS({ products, customers, return_sale, categories, edit_sale, sale_data, default_charges, all_collections }) {
+function POS({ products, customers, return_sale, categories, edit_sale, sale_data, default_charges, all_collections, settings }) {
     const cartType = edit_sale ? 'sale_edit_cart' : (return_sale ? 'sales_return_cart' : 'sales_cart');
     const [mobileOpen, setMobileOpen] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
     const [dataProducts, setDataProducts] = useState(products);
     const [templates, setTemplates] = useState([]);
-    const [viewMode, setViewMode] = useState('products'); // 'products' or 'collections'
+    const [viewMode, setViewMode] = useState('products');
     const [selectedCollection, setSelectedCollection] = useState(null);
     const [tabValue, setTabValue] = useState(0);
+
+    const shortcutMap = (() => {
+        try {
+            const parsed = JSON.parse(settings.keyboard_shortcuts || '[]');
+            const map = {};
+            parsed.forEach((s) => {
+                if (s.key && s.action) map[s.key.toLowerCase()] = s.action;
+            });
+            return map;
+        } catch {
+            return {};
+        }
+    })();
+
+    const handleShortcut = (event) => {
+        if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA' || event.target.isContentEditable) {
+            return;
+        }
+        const key = (event.key.length === 1 ? event.key.toLowerCase() : event.key).toLowerCase();
+        const combo = event.ctrlKey ? 'ctrl+' + key : event.altKey ? 'alt+' + key : event.shiftKey ? 'shift+' + key : key;
+        const action = shortcutMap[combo] || shortcutMap[key];
+
+        switch (action) {
+            case 'apply_discount':
+                event.preventDefault();
+                break;
+            case 'hold_sale':
+                event.preventDefault();
+                break;
+            case 'quick_payment':
+                event.preventDefault();
+                break;
+            case 'search_product':
+                event.preventDefault();
+                const searchInput = document.querySelector('input[aria-label="Product search"]') || document.querySelector('input[placeholder*="search" i]');
+                if (searchInput) searchInput.focus();
+                break;
+            case 'new_customer':
+                event.preventDefault();
+                break;
+            case 'checkout':
+                event.preventDefault();
+                break;
+            case 'complete_sale':
+                event.preventDefault();
+                break;
+            case 'clear_cart':
+                event.preventDefault();
+                break;
+            case 'print_receipt':
+                event.preventDefault();
+                break;
+            default:
+                break;
+        }
+    };
+
+    useEffect(() => {
+        window.addEventListener('keydown', handleShortcut);
+        return () => window.removeEventListener('keydown', handleShortcut);
+    }, [shortcutMap]);
 
     const handleDrawerClose = () => {
         setIsClosing(true);
@@ -103,14 +164,6 @@ function POS({ products, customers, return_sale, categories, edit_sale, sale_dat
     })
 
 
-    // useEffect(() => {
-    //     document.addEventListener("keydown", detectKyDown, true);
-    // },[])
-
-    // const detectKyDown = (e) => {
-    //     console.log(e.key);
-    // }
-
     const handleCollectionClick = async (collection) => {
         try {
             // Use the generic collection_id filter which works for all types (category, tag, brand)
@@ -123,7 +176,7 @@ function POS({ products, customers, return_sale, categories, edit_sale, sale_dat
             setSelectedCollection(collection);
             setViewMode('products');
         } catch (error) {
-            console.error("Error fetching products for collection:", error);
+            // Error fetching products for collection
         }
     };
 

@@ -9,9 +9,8 @@ export async function syncPosProducts(filters = {all_products: true}) {
     await db.pos_products.bulkPut(products);
 
     return products;
-  } catch (error) {
-    console.error('Failed to sync POS products', error);
-    return [];
+   } catch (error) {
+     return [];
   }
 }
 

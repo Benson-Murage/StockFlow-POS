@@ -74,11 +74,10 @@ export default function QuantityModal({
 
         const formData = new FormData(event.currentTarget);
         const formJson = Object.fromEntries(formData.entries());
-        formJson.stock_id = formState.stock_id;
-        formJson.batch_id = formState.batch_id;
-        formJson.store_id = formState.store_id;
-        // console.log("Form Data", event.nativeEvent.submitter.name);
-        const submitter = event.nativeEvent.submitter.name;
+         formJson.stock_id = formState.stock_id;
+         formJson.batch_id = formState.batch_id;
+         formJson.store_id = formState.store_id;
+         const submitter = event.nativeEvent.submitter.name;
         if (submitter == 'remove') formJson.quantity = -Math.abs(formState.quantity)
 
         axios
@@ -116,9 +115,8 @@ export default function QuantityModal({
                     text: errorMessage,
                     icon: "error",
                     showConfirmButton: true,
-                });
-                console.error('Error:', error);
-            })
+                 });
+             })
             .finally(() => {
                 setLoading(false); // Reset loading state
             });

@@ -76,10 +76,8 @@ export default function DailyCashDialog({
                 setFormState(initialFormState);
                 setOpen(false);
             })
-            .catch((error) => {
-                console.error("Submission failed with errors:", error);
-                console.log(formJson);
-            }).finally(() => {
+             .catch((error) => {
+             }).finally(() => {
                 setLoading(false); // Reset submitting state
             });
     };

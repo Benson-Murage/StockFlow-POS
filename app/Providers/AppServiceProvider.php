@@ -26,6 +26,7 @@ use App\Models\QuantityAdjustment;
 use App\Models\Quotation;
 use App\Models\QuotationItem;
 use App\Models\ReloadAndBillMeta;
+use App\Models\SalaryAdjustment;
 use App\Models\SalaryRecord;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -104,6 +105,7 @@ class AppServiceProvider extends ServiceProvider
             LoyaltyPointTransaction::observe(AuditObserver::class);
             QuantityAdjustment::observe(AuditObserver::class);
             ReloadAndBillMeta::observe(AuditObserver::class);
+            SalaryAdjustment::observe(AuditObserver::class);
             SaleTemplate::observe(AuditObserver::class);
             Attachment::observe(AuditObserver::class);
         }

@@ -39,14 +39,8 @@ export default function DatabaseStructureTab() {
         setError(null);
         try {
             const [tablesRes, migrationsRes] = await Promise.all([
-                axios.get('/api/maintenance/database/tables').catch(err => {
-                    console.error('Tables error:', err);
-                    return { data: { tables: [] } };
-                }),
-                axios.get('/api/maintenance/database/migrations').catch(err => {
-                    console.error('Migrations error:', err);
-                    return { data: { migrations: [] } };
-                })
+                axios.get('/api/maintenance/database/tables').catch(() => ({ data: { tables: [] } })),
+                axios.get('/api/maintenance/database/migrations').catch(() => ({ data: { migrations: [] } }))
             ]);
 
             setTables(tablesRes.data.tables || []);
@@ -56,9 +50,8 @@ export default function DatabaseStructureTab() {
                 (!migrationsRes.data.migrations || migrationsRes.data.migrations.length === 0)) {
                 setError('No database information available. Database might not be initialized yet.');
             }
-        } catch (err) {
-            setError('Failed to load database information. Please check database connection and try again.');
-            console.error('Database info error:', err);
+         } catch (err) {
+             setError('Failed to load database information. Please check database connection and try again.');
         } finally {
             setLoading(false);
         }
@@ -73,10 +66,9 @@ export default function DatabaseStructureTab() {
             const response = await axios.post('/api/maintenance/database/migrate');
             setMessage(response.data.message || 'Migrations executed successfully');
             await fetchDatabaseInfo();
-        } catch (err) {
-            const errorMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to run migrations';
-            setError(`Migration Error: ${errorMsg}. Check your hosting provider's database access settings if this persists.`);
-            console.error('Migration error:', err);
+         } catch (err) {
+             const errorMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to run migrations';
+             setError(`Migration Error: ${errorMsg}. Check your hosting provider's database access settings if this persists.`);
         } finally {
             setExecuting(false);
             setActiveAction(null);
@@ -92,10 +84,9 @@ export default function DatabaseStructureTab() {
             const response = await axios.post('/api/maintenance/database/seed');
             setMessage(response.data.message || 'Seeders executed successfully');
             await fetchDatabaseInfo();
-        } catch (err) {
-            const errorMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to run seeders';
-            setError(`Seeder Error: ${errorMsg}. Ensure seeders are available in your database/seeders directory.`);
-            console.error('Seeder error:', err);
+         } catch (err) {
+             const errorMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to run seeders';
+             setError(`Seeder Error: ${errorMsg}. Ensure seeders are available in your database/seeders directory.`);
         } finally {
             setExecuting(false);
             setActiveAction(null);
@@ -132,10 +123,9 @@ export default function DatabaseStructureTab() {
             link.parentNode.removeChild(link);
             window.URL.revokeObjectURL(url);
             setMessage('Database backup downloaded successfully');
-        } catch (err) {
-            const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to backup database';
-            setError(`Backup Error: ${errorMsg}. Ensure mysqldump is available on your hosting server.`);
-            console.error('Backup error:', err);
+         } catch (err) {
+             const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to backup database';
+             setError(`Backup Error: ${errorMsg}. Ensure mysqldump is available on your hosting server.`);
         } finally {
             setExecuting(false);
             setActiveAction(null);

@@ -39,10 +39,10 @@ const Template = () => {
                 setTemplateContent(response.data.template);
                 setSelectedTemplate(value);
             })
-            .catch(error => {
-                console.error(error);
+            .catch(() => {
+                Swal.fire("Error", "Failed to load template", "error");
             });
-    }
+    };
 
     return (
         <Box

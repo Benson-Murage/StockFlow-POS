@@ -93,10 +93,8 @@ export default function ChequeFormDialog({
                 refreshCheques(window.location.pathname)
                 setOpen(false)
             })
-            .catch((error) => {
-                console.error("Submission failed with errors:", error);
-                console.log(formJson);
-            });
+             .catch((error) => {
+             });
     };
 
     return (

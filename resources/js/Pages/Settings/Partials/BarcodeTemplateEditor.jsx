@@ -81,8 +81,7 @@ const BarcodeTemplateEditor = ({ settings }) => {
                 setBarcodeSettings(response.data.barcode_settings);
             }
             setError(null);
-        } catch (err) {
-            console.error('Error fetching template:', err);
+         } catch (err) {
             setError('Failed to load barcode template');
             setTemplate('');
         } finally {
@@ -123,8 +122,7 @@ const BarcodeTemplateEditor = ({ settings }) => {
                             fontSize: barcodeSettings.fontSize,
                         });
                     }
-                } catch (err) {
-                    console.error('Error generating barcode:', err);
+                 } catch (err) {
                 }
             }, 100);
         } catch (err) {

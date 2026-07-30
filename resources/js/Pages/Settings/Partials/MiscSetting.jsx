@@ -19,9 +19,9 @@ const MiscSetting = ({ handleSubmit, settingFormData, handleChange, setSettingFo
                     enable_flat_item_discount: parsedSettings.enable_flat_item_discount ?? 'no',
                     mpesa_enabled: parsedSettings.mpesa_enabled ?? 'off',
                     scan_mode: parsedSettings.scan_mode ?? 'off',
+                    ticker_message: parsedSettings.ticker_message ?? '',
                 }));
-        } catch (error) {
-            console.error("Failed to parse misc settings:", error);
+         } catch (error) {
         }
     }, [settings?.misc_settings]);
 
@@ -156,6 +156,18 @@ const MiscSetting = ({ handleSubmit, settingFormData, handleChange, setSettingFo
                                     <MenuItem value="on">On</MenuItem>
                                     <MenuItem value="off">Off</MenuItem>
                                 </TextField>
+                            </Grid>
+                            <Grid size={12}>
+                                <TextField
+                                    fullWidth
+                                    variant="outlined"
+                                    label={"Ticker / Marquee Message"}
+                                    name="ticker_message"
+                                    multiline
+                                    value={settingFormData.ticker_message ?? ''}
+                                    onChange={handleChange}
+                                    placeholder="e.g. THANK YOU FOR USING STOCKFLOW POS, FOR ASSISTANCE CALL 0742846842"
+                                />
                             </Grid>
                             <Grid size={6}>
                                 <TextField

@@ -433,6 +433,32 @@ export default function Product({ products, stores, contacts }) {
                         </TextField>
                     </Grid>
 
+                    <Grid size={{ xs: 6, sm: 2, md: 1 }}>
+                        <Link href="/products?status=alert&per_page=100">
+                            <Chip
+                                label="Low Stock"
+                                color="warning"
+                                variant="filled"
+                                size="small"
+                                fullWidth
+                                sx={{ height: "40px", marginTop: "8px" }}
+                            />
+                        </Link>
+                    </Grid>
+
+                    <Grid size={{ xs: 6, sm: 2, md: 1 }}>
+                        <Link href="/products?status=out_of_stock&per_page=100">
+                            <Chip
+                                label="Out of Stock"
+                                color="error"
+                                variant="filled"
+                                size="small"
+                                fullWidth
+                                sx={{ height: "40px", marginTop: "8px" }}
+                            />
+                        </Link>
+                    </Grid>
+
                     <Grid size={{ xs: 6, sm: 2, md: 2 }}>
                         <TextField
                             value={filters.alert_quantity}

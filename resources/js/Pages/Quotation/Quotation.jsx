@@ -132,8 +132,7 @@ export default function Quotation({ quotations }) {
                             timerProgressBar: true,
                         });
                     })
-                    .catch((error) => {
-                        console.error("Deletion failed with errors:", error);
+                     .catch((error) => {
                     });
             }
         });

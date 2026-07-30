@@ -13,6 +13,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Grid from "@mui/material/Grid";
+import Button from "@mui/material/Button";
 import { MenuItem } from "@mui/material";
 import React, { useState, useEffect } from "react";
 import { Link, usePage, router } from "@inertiajs/react";
@@ -38,22 +39,92 @@ import PhoneForwardedIcon from "@mui/icons-material/PhoneForwarded";
 import WorkIcon from "@mui/icons-material/Work";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
+import AssessmentIcon from "@mui/icons-material/Assessment";
 import BadgeIcon from "@mui/icons-material/Badge";
 import ReceiptIcon from '@mui/icons-material/Receipt';
 import PermMediaIcon from '@mui/icons-material/PermMedia';
 import HistoryIcon from '@mui/icons-material/History';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faMoneyCheck, faFileInvoice, faBoxesStacked, faPercent } from "@fortawesome/free-solid-svg-icons";
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import Breadcrumbs from "@mui/material/Breadcrumbs";
+import NavigateNextIcon from "@mui/icons-material/NavigateNext";
+import Ticker from "@/Components/Ticker";
 import stockflowposLogo from "@/stockflowpos.png";
 const drawerWidth = 240;
+
+const segmentNames = {
+    'dashboard': 'Dashboard',
+    'pos': 'POS',
+    'products': 'Products',
+    'sales': 'Sales',
+    'purchases': 'Purchases',
+    'customers': 'Customers',
+    'vendors': 'Suppliers',
+    'inventory': 'Inventory',
+    'collections': 'Collections',
+    'expenses': 'Expenses',
+    'charges': 'Charges/Tax',
+    'quotations': 'Quotations',
+    'reloads': 'Reloads',
+    'cheques': 'Cheques',
+    'sold-items': 'Sold Items',
+    'payments': 'Payments',
+    'stores': 'Stores',
+    'employees': 'Employees',
+    'payroll': 'Payroll',
+    'media': 'Media',
+    'settings': 'Settings',
+    'profile': 'Profile',
+    'users': 'Users',
+    'user': 'User',
+    'audit-log': 'Audit Log',
+    'reports': 'Reports',
+    'editor': 'Editor',
+    'create': 'Create',
+    'edit': 'Edit',
+    'log': 'Log',
+};
 
 function AuthenticatedLayout({ header, children, ...props }) {
     const user = usePage().props.auth.user;
     const shop_name = usePage().props.settings.shop_name;
     const modules = usePage().props.modules;
     const pageLabel = usePage().props.pageLabel;
-    const pathname = usePage().url;
+    const pathname = usePage().url.split('?')[0];
     const permissions = usePage().props.userPermissions;
+    const settings = usePage().props.settings;
+
+    const themeSettings = (() => {
+        try {
+            return JSON.parse(settings.theme_settings || '{}');
+        } catch {
+            return {};
+        }
+    })();
+
+    const pathSegments = pathname.split('/').filter(Boolean);
+
+    const breadcrumbs = pathSegments.map((segment, index) => {
+        const href = '/' + pathSegments.slice(0, index + 1).join('/');
+        const name = segmentNames[segment] || segment;
+        return { href, name, isLast: index === pathSegments.length - 1 };
+    });
+
+    const showBackButton = pathSegments.length > 1;
+
+    useEffect(() => {
+        const root = document.documentElement;
+        if (themeSettings.primary_color) root.style.setProperty('--theme-primary', themeSettings.primary_color);
+        if (themeSettings.secondary_color) root.style.setProperty('--theme-secondary', themeSettings.secondary_color);
+        if (themeSettings.accent_color) root.style.setProperty('--theme-accent', themeSettings.accent_color);
+        if (themeSettings.font_family) root.style.setProperty('--theme-font-family', themeSettings.font_family);
+        if (themeSettings.layout_density === 'compact') root.style.setProperty('--layout-density', '0.5');
+        else if (themeSettings.layout_density === 'spacious') root.style.setProperty('--layout-density', '1.5');
+        else root.style.setProperty('--layout-density', '1');
+        if (themeSettings.dark_mode === 'on') document.body.classList.add('dark-mode');
+        else document.body.classList.remove('dark-mode');
+    }, [themeSettings]);
 
     const [mobileOpen, setMobileOpen] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
@@ -84,6 +155,18 @@ function AuthenticatedLayout({ header, children, ...props }) {
 
     const handleCollapse = () => {
         setCollapse(!collapse);
+    };
+
+    const [collapseReports, setCollapseReports] = useState(
+        window.location.pathname.startsWith('/reports/')
+    );
+
+    useEffect(() => {
+        setCollapseReports(pathname.startsWith('/reports/'));
+    }, [pathname]);
+
+    const handleCollapseReports = () => {
+        setCollapseReports(!collapseReports);
     };
 
     //Logic to selected menu item
@@ -201,6 +284,104 @@ function AuthenticatedLayout({ header, children, ...props }) {
                     open={open}
                     selected={isSelected("/reports/dailycash")}
                 />
+
+                {permissions.includes("reports") && (
+                    <>
+<NavItem
+                                href="#"
+                                icon={AssessmentIcon}
+                                label="Reports"
+                                open={open}
+                                selected={isSelected("/reports") || isSelected("/reports/")}
+                                onClick={(e) => {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                handleCollapseReports();
+                            }}
+                            />
+                        <Collapse in={collapseReports} timeout="auto" unmountOnExit>
+                            <List component="div" disablePadding>
+                                <NavItem
+                                    href="/reports/sales"
+                                    icon={null}
+                                    label="Sales"
+                                    open={open}
+                                    selected={isSelected("/reports/sales")}
+                                />
+                                <NavItem
+                                    href="/reports/profit-loss"
+                                    icon={null}
+                                    label="Profit & Loss"
+                                    open={open}
+                                    selected={isSelected("/reports/profit-loss")}
+                                />
+                                <NavItem
+                                    href="/reports/inventory-analytics"
+                                    icon={null}
+                                    label="Inventory"
+                                    open={open}
+                                    selected={isSelected("/reports/inventory-analytics")}
+                                />
+                                <NavItem
+                                    href="/reports/product-velocity"
+                                    icon={null}
+                                    label="Product Velocity"
+                                    open={open}
+                                    selected={isSelected("/reports/product-velocity")}
+                                />
+                                <NavItem
+                                    href="/reports/branch-performance"
+                                    icon={null}
+                                    label="Branch Performance"
+                                    open={open}
+                                    selected={isSelected("/reports/branch-performance")}
+                                />
+                                <NavItem
+                                    href="/reports/cashier-performance"
+                                    icon={null}
+                                    label="Cashier Performance"
+                                    open={open}
+                                    selected={isSelected("/reports/cashier-performance")}
+                                />
+                                <NavItem
+                                    href="/reports/purchase-analytics"
+                                    icon={null}
+                                    label="Purchase Analytics"
+                                    open={open}
+                                    selected={isSelected("/reports/purchase-analytics")}
+                                />
+                                <NavItem
+                                    href="/reports/expense-analytics"
+                                    icon={null}
+                                    label="Expense Analytics"
+                                    open={open}
+                                    selected={isSelected("/reports/expense-analytics")}
+                                />
+                                <NavItem
+                                    href="/reports/dailycash"
+                                    icon={null}
+                                    label="Daily Cash"
+                                    open={open}
+                                    selected={isSelected("/reports/dailycash")}
+                                />
+                                <NavItem
+                                    href="/reports/builder"
+                                    icon={null}
+                                    label="Custom Builder"
+                                    open={open}
+                                    selected={isSelected("/reports/builder")}
+                                />
+                                <NavItem
+                                    href="/reports/scheduled"
+                                    icon={null}
+                                    label="Scheduled Reports"
+                                    open={open}
+                                    selected={isSelected("/reports/scheduled")}
+                                />
+                            </List>
+                        </Collapse>
+                    </>
+                )}
 
                 {permissions.includes("customers") && (
                     <NavItem
@@ -536,6 +717,53 @@ function AuthenticatedLayout({ header, children, ...props }) {
                 }}
             >
                 <Toolbar />
+                <Ticker message={(() => {
+                    try {
+                        const misc = JSON.parse(settings.misc_settings || '{}');
+                        return misc.ticker_message || '';
+                    } catch {
+                        return '';
+                    }
+                })()} />
+                {showBackButton && (
+                    <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Button
+                            variant="outlined"
+                            startIcon={<ArrowBackIcon />}
+                            onClick={() => window.history.back()}
+                            size="small"
+                        >
+                            Back
+                        </Button>
+                        <Breadcrumbs
+                            separator={<NavigateNextIcon fontSize="small" />}
+                            aria-label="breadcrumb"
+                        >
+                            {breadcrumbs.map((crumb, index) => (
+                                crumb.isLast ? (
+                                    <Typography key={index} color="text.primary" sx={{ fontSize: '0.875rem', textTransform: 'capitalize' }}>
+                                        {crumb.name}
+                                    </Typography>
+                                ) : (
+                                    <Link
+                                        key={index}
+                                        href={crumb.href}
+                                        style={{ color: 'inherit', textDecoration: 'none' }}
+                                    >
+                                        <Typography color="text.primary" sx={{ fontSize: '0.875rem', textTransform: 'capitalize', '&:hover': { textDecoration: 'underline' } }}>
+                                            {crumb.name}
+                                        </Typography>
+                                    </Link>
+                                )
+                            ))}
+                        </Breadcrumbs>
+                    </Box>
+                )}
+                {header && (
+                    <Box sx={{ mb: 2 }}>
+                        {header}
+                    </Box>
+                )}
                 {children}
             </Box>
         </Box>

@@ -38,8 +38,7 @@ export default function Summaries() {
             setTopSoldItems(response.data.top_sold_items);
             setTopProfitItems(response.data.top_profit_items);
             setTopGrossItems(response.data.top_gross_items);
-        } catch (error) {
-            console.error("Error fetching summary:", error);
+             } catch (error) {
         } finally {
             setLoading(false);
         }

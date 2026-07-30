@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Head, usePage } from '@inertiajs/react';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Head } from '@inertiajs/react';
+import { Box, Button, CircularProgress, IconButton } from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { Printer } from 'lucide-react';
 import BarcodePreview from '@/Components/BarcodePreview';
+import { router } from '@inertiajs/react';
 
 export default function ProductBarcodeV2({ product }) {
     const [barcodeSettings, setBarcodeSettings] = useState({
@@ -15,6 +17,10 @@ export default function ProductBarcodeV2({ product }) {
     const [loading, setLoading] = useState(true);
     const shop_name = usePage().props.settings.shop_name;
 
+    const handleBack = () => {
+        router.visit('/products');
+    };
+
     useEffect(() => {
         const fetchSettings = async () => {
             try {
@@ -25,8 +31,7 @@ export default function ProductBarcodeV2({ product }) {
                 if (data.barcode_settings) {
                     setBarcodeSettings(data.barcode_settings);
                 }
-            } catch (error) {
-                console.error('Error fetching barcode template:', error);
+             } catch (error) {
             } finally {
                 setLoading(false);
             }
@@ -58,6 +63,11 @@ export default function ProductBarcodeV2({ product }) {
     return (
         <>
             <Head title={`Barcode - ${product.name}`} />
+            <Box sx={{ p: 2 }}>
+                <IconButton onClick={handleBack} size="large" aria-label="Back to products">
+                    <ArrowBackIcon />
+                </IconButton>
+            </Box>
             <Box sx={{
                 p: 4,
                 display: 'flex',

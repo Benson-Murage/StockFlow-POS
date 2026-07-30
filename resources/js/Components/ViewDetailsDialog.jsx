@@ -53,8 +53,7 @@ export default function ViewDetailsDialog({
             setPayments(response.data.payments);
             setItems(response.data.items);
             setDetails(response.data.details)
-        } catch (error) {
-            console.error('Error fetching payments: ', error);
+             } catch (error) {
         }
     };
 
@@ -79,10 +78,9 @@ export default function ViewDetailsDialog({
                             timerProgressBar: true,
                         });
                     })
-                    .catch((error) => {
-                        Swal.fire({ title: error.response.data.error, showConfirmButton: true, icon: "error", })
-                        console.error("Deletion failed with errors:", error);
-                    });
+                     .catch((error) => {
+                         Swal.fire({ title: error.response.data.error, showConfirmButton: true, icon: "error", })
+                     });
             }
         });
     }

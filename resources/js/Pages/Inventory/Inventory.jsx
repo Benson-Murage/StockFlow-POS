@@ -14,6 +14,7 @@ import FindReplaceIcon from "@mui/icons-material/FindReplace";
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import HistoryIcon from '@mui/icons-material/History';
 import DeleteIcon from '@mui/icons-material/Delete';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import dayjs from "dayjs";
 import Swal from "sweetalert2";
 import axios from "axios";
@@ -173,6 +174,19 @@ const Inventory = ({ inventory_items, stores }) => {
                         onClick={() => { router.get('/inventory-logs') }}
                     >
                         LOGS
+                    </Button>
+                </Grid>
+                <Grid size={{ xs: 12, sm: 2 }}>
+                    <Button
+                        variant="contained"
+                        sx={{ height: "100%" }}
+                        startIcon={<SwapHorizIcon />}
+                        size="large"
+                        fullWidth
+                        color="info"
+                        onClick={() => { router.get('/inventory-transfer') }}
+                    >
+                        TRANSFER
                     </Button>
                 </Grid>
             </Grid>

@@ -14,8 +14,7 @@ const LoyaltyPointsSetting = ({ handleSubmit, settingFormData, handleChange, set
                 points_expiration_days: parsedSettings.points_expiration_days,
                 min_points_for_redeem: parsedSettings.min_points_for_redeem,
             });
-        } catch (error) {
-            console.error("Failed to parse loyalty points settings:", error);
+         } catch (error) {
         }
     }, []);
 

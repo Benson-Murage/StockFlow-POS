@@ -12,8 +12,7 @@ const TelegramSetting = ({ handleSubmit, settingFormData, handleChange, setSetti
                 token: parsedSettings.token,
                 chat_id: parsedSettings.chat_id,
             });
-        } catch (error) {
-            console.error("Failed to parse telegram settings:", error);
+         } catch (error) {
         }
     }, []);
 
@@ -84,11 +83,10 @@ const TelegramSetting = ({ handleSubmit, settingFormData, handleChange, setSetti
                                                 chat_id: settingFormData.chat_id,
                                                 text: "Testing from the settings panel",
                                             }
-                                        ).then((res) => {
-                                            console.log(res);
-                                        }).catch((err) => {
-                                            console.error(err);
-                                        });
+                                          ).then(() => {
+                                          }).catch(() => {
+                                            Swal.fire('Error', 'Failed to send Telegram test message', 'error');
+                                          });
                                     }}
                                 >
                                     TEST TELEGRAM

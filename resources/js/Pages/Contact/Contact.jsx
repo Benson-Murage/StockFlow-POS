@@ -14,6 +14,8 @@ import CustomPagination from '@/Components/CustomPagination';
 import AddPaymentDialog from '@/Components/AddPaymentDialog';
 import PaymentsIcon from "@mui/icons-material/Payments";
 import PendingActionsIcon from '@mui/icons-material/PendingActions';
+import StarIcon from "@mui/icons-material/Star";
+import LoyaltyIcon from "@mui/icons-material/CardGiftcard";
 
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -58,7 +60,7 @@ const columns = (handleRowClick) => [
     {
         field: "action",
         headerName: "Actions",
-        width: 180,
+        width: 260,
         renderCell: (params) => {
             const basePath = params.row.type === 'vendor' ? '/purchases' : '/sales';
             const paymentsPath = params.row.type === 'vendor' ? '/purchases' : '/sales';
@@ -79,8 +81,18 @@ const columns = (handleRowClick) => [
                                     <PendingActionsIcon />
                                 </IconButton>
                             </Tooltip>
-
                         </Link>
+                    )}
+
+                    {params.row.type === "customer" && (
+                        <Tooltip title="LOYALTY POINTS">
+                            <IconButton
+                                color="warning"
+                                onClick={() => window.open(`/contact/${params.row.id}/loyalty-points`, '_blank')}
+                            >
+                                <StarIcon />
+                            </IconButton>
+                        </Tooltip>
                     )}
 
                     {/* Sales or Purchase Link */}

@@ -147,8 +147,7 @@ export default function Product({ product, collection, product_code, contacts, p
                     });
                 };
                 reader.readAsDataURL(compressedFile);
-            } catch (error) {
-                console.error('Error compressing the image:', error);
+             } catch (error) {
             }
         }
     };

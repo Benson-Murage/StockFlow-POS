@@ -20,8 +20,7 @@ export default function POSBottomBar({ setProducts, drawerWidth, categories, set
                 setTemplates([])
                 setProducts(response.data);
                 if (onViewModeChange) onViewModeChange('products');
-            } catch (error) {
-                console.error("Error fetching products:", error);
+             } catch (error) {
             }
         }
     };

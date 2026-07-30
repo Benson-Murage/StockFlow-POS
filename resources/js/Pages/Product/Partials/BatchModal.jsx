@@ -96,9 +96,8 @@ export default function BatchModal({
                     text: errorMessages,
                     icon: "error",
                     showConfirmButton: true,
-                });
-                console.log(error);
-            }).finally(() => {
+                 });
+             }).finally(() => {
                 setLoading(false); // Reset submitting state
             });
     };

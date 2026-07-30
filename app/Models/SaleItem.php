@@ -55,7 +55,7 @@ class SaleItem extends Model
     public function scopeDateFilter($query, $start_date, $end_date)
     {
         if (! empty($start_date) && ! empty($end_date)) {
-            return $query->whereBetween('sale_date', [$start_date, $end_date]);
+            return $query->whereBetween('sale_items.sale_date', [$start_date, $end_date]);
         }
 
         return $query;

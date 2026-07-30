@@ -34,4 +34,14 @@ class InventoryTransaction extends Model
     {
         return $this->belongsTo(User::class, 'created_by');
     }
+
+    public function scopeStoreId($query, $storeId)
+    {
+        return $query->when($storeId && $storeId != 'All', fn($q) => $q->where('store_id', $storeId));
+    }
+
+    public function scopeDateFilter($query, $start_date, $end_date)
+    {
+        return $query->when($start_date && $end_date, fn($q) => $q->whereBetween('transaction_date', [$start_date, $end_date]));
+    }
 }

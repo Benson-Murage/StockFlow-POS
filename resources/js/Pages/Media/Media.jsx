@@ -16,8 +16,7 @@ export default function Media({ images, settings }) {
         try {
             const parsedSettings = JSON.parse(settings);
             setSettings(parsedSettings);
-        } catch (error) {
-            console.error("Failed to parse settings:", error);
+         } catch (error) {
         }
     }, [settings]);
 
@@ -35,9 +34,8 @@ export default function Media({ images, settings }) {
         try {
             const response = await axios.get(imageUrl, { responseType: 'blob' });
             return response.data; // This is the Blob object
-        } catch (error) {
-            console.error('Error fetching image:', error);
-            throw new Error('Failed to fetch image');
+         } catch (error) {
+             throw new Error('Failed to fetch image');
         }
     };
 
@@ -54,8 +52,7 @@ export default function Media({ images, settings }) {
 
             const compressedImage = await browserImageCompression(imageBlob, options);
             handleUploadImage(compressedImage, image);
-        } catch (error) {
-            console.error('Image compression failed:', error);
+         } catch (error) {
         }
     };
 
@@ -74,15 +71,13 @@ export default function Media({ images, settings }) {
                 },
             });
 
-            if (response.status === 200) {
-                alert('Image uploaded successfully!');
-                console.log('Server response:', response.data);
+             if (response.status === 200) {
+                 alert('Image uploaded successfully!');
             } else {
                 alert('Failed to upload image');
             }
-        } catch (error) {
-            console.error('Upload failed:', error);
-            alert('Error uploading image');
+         } catch (error) {
+             alert('Error uploading image');
         }
 
         setUploading(false);

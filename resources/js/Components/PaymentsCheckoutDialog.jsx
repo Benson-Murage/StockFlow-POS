@@ -178,13 +178,9 @@ export default function PaymentsCheckoutDialog({
                     } else {
                         router.visit('/receipt/' + resp.data.sale_id)
                     }
-                    axios.get('/sale-notification/' + resp.data.sale_id)
-                        .then((resp) => {
-                            console.log("Notification sent successfully:", resp.data.success);
-                        })
-                        .catch((error) => {
-                            console.error("Failed to send notification:", error.response.data.error);
-                        });
+                     axios.get('/sale-notification/' + resp.data.sale_id)
+                         .then(() => {})
+                         .catch(() => {});
                 }
                 setOpen(false)
             })
@@ -195,9 +191,8 @@ export default function PaymentsCheckoutDialog({
                     text: errorMessages,
                     icon: "error",
                     showConfirmButton: true,
-                });
-                console.log(error);
-            }).finally(() => {
+                 });
+             }).finally(() => {
                 setLoading(false); // Reset submitting state
             });
     };

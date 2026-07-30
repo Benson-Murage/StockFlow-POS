@@ -1,9 +1,15 @@
+import path from 'path';
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ mode }) => ({
+    resolve: {
+        alias: {
+            '@mui/x/data-grid': path.resolve(__dirname, 'node_modules/@mui/x-data-grid/esm/index.js'),
+        },
+    },
     server: {
         host: '0.0.0.0',
         port: 5173,
@@ -21,8 +27,6 @@ export default defineConfig(({ mode }) => ({
     ],
     esbuild: {
         jsx: 'automatic',
-        // Strip stray console.* and debugger statements from production builds only.
-        // They remain available during local development (npm run dev).
         drop: mode === 'production' ? ['console', 'debugger'] : [],
     },
     build: {

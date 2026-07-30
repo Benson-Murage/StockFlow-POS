@@ -820,4 +820,85 @@ class ProductController extends Controller
             'batches' => $batches,
         ]);
     }
+
+    public function bulkUpdate(Request $request)
+    {
+        $validated = $request->validate([
+            'product_ids' => 'required|array|min:1',
+            'product_ids.*' => 'exists:products,id',
+            'action' => 'required|string|in:update_price,update_cost,update_status,assign_collection,apply_discount,mark_featured',
+            'value' => 'nullable|string',
+            'collection_id' => 'nullable|exists:collections,id',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $productIds = $validated['product_ids'];
+            $action = $validated['action'];
+            $value = $validated['value'];
+            $collectionId = $validated['collection_id'];
+
+            foreach ($productIds as $productId) {
+                $product = Product::findOrFail($productId);
+
+                switch ($action) {
+                    case 'update_price':
+                        if ($value !== null) {
+                            $batch = ProductBatch::where('product_id', $productId)->first();
+                            if ($batch) {
+                                $batch->update(['price' => $value]);
+                            }
+                        }
+                        break;
+
+                    case 'update_cost':
+                        if ($value !== null) {
+                            $batch = ProductBatch::where('product_id', $productId)->first();
+                            if ($batch) {
+                                $batch->update(['cost' => $value]);
+                            }
+                        }
+                        break;
+
+                    case 'update_status':
+                        if ($value) {
+                            $product->update(['status' => $value]);
+                        }
+                        break;
+
+                    case 'assign_collection':
+                        if ($collectionId) {
+                            $product->collections()->syncWithoutDetaching([$collectionId]);
+                        }
+                        break;
+
+                    case 'apply_discount':
+                        if ($value !== null) {
+                            ProductBatch::where('product_id', $productId)->update([
+                                'discount_percentage' => $value,
+                            ]);
+                        }
+                        break;
+
+                    case 'mark_featured':
+                        ProductBatch::where('product_id', $productId)->update(['is_featured' => true]);
+                        break;
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => count($productIds).' products updated successfully',
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error updating products: '.$e->getMessage(),
+            ], 500);
+        }
+    }
 }

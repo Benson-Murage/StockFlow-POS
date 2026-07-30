@@ -44,8 +44,7 @@ export default function ProductSearch() {
                 // setSelectedProducts(response.data.products);
                 // setAddToPurchaseOpen(true);
             })
-            .catch((error) => {
-                console.error("Error fetching products:", error);
+             .catch((error) => {
             });
     };
 

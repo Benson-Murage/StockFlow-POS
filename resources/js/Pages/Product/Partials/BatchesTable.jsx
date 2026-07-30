@@ -21,8 +21,7 @@ export default function BatchesTable({ product, batches = [], onBatchesChange, c
             if (response.data.batches) {
                 setLocalBatches(response.data.batches);
             }
-        } catch (error) {
-            console.error('Failed to reload batches:', error);
+         } catch (error) {
             // Fallback: Update local state with the batch data we received
             const updatedBatch = batchData.batch || batchData;
             if (updatedBatch && updatedBatch.id) {

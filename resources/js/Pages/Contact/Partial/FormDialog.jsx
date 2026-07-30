@@ -77,14 +77,9 @@ export default function FormDialog({
                 setFormData([])
                 onSuccess(response.data.data);
             })
-            .catch((error) => {
-                console.error(
-                    "Submission failed with errors:",
-                    error.response.data.errors
-                );
-
-                // Show error message if submission fails
-                Swal.fire({
+             .catch((error) => {
+                 // Show error message if submission fails
+                 Swal.fire({
                     title: "Error!",
                     text:
                         error.response.data.message ||

@@ -30,7 +30,6 @@
 //             })
 //             .catch((error) => {
 //                 // Handle error
-//                 console.error("Error saving CSS:", error);
 //                 Swal.fire("Error", "Failed to update template!", "error");
 //             });
 //     };

@@ -93,10 +93,8 @@ export default function PurchaseForm({ vendors, purchase, stores }) {
                 timerProgressBar: true,
             });     
         })
-        .catch((error) => {
-            console.error("Submission failed with errors:", error);
-            console.log(formJson);
-        });
+         .catch((error) => {
+         });
     }
 
     const [purchaseForm, setPurchaseForm] = useState({

@@ -56,16 +56,31 @@ const registerCurrencyLocale = (settings) => {
  * @returns {string} - Formatted currency string
  */
 export const formatCurrency = (amount, settings = {}, includeCurrencySymbol = true) => {
-    const currencySettings = settings || {};
+    let currencySettings = { ...settings };
+
+    if (settings.multi_currency) {
+        try {
+            const multi = JSON.parse(settings.multi_currency);
+            currencySettings = {
+                ...currencySettings,
+                currency_symbol: multi.base_currency_symbol || currencySettings.currency_symbol,
+                currency_code: multi.base_currency_code || currencySettings.currency_code,
+                show_currency_code: multi.show_original_price === 'on' ? 'yes' : currencySettings.show_currency_code,
+            };
+        } catch {
+            // ignore parse errors
+        }
+    }
+
+    const effectiveSettings = currencySettings || {};
 
     // Register custom locale with current settings
-    registerCurrencyLocale(currencySettings);
+    registerCurrencyLocale(effectiveSettings);
     numeral.locale('custom-currency');
 
     // Parse amount - handle string inputs that might have separators
     let parsedAmount = 0;
     if (typeof amount === 'string') {
-        // Remove any existing separators and parse
         parsedAmount = parseFloat(amount.replace(/[^\d.-]/g, ''));
     } else {
         parsedAmount = parseFloat(amount) || 0;
@@ -73,25 +88,22 @@ export const formatCurrency = (amount, settings = {}, includeCurrencySymbol = tr
 
     const isNegative = parsedAmount < 0;
     const absAmount = Math.abs(parsedAmount);
-    const decimalPlaces = parseInt(currencySettings.decimal_places || 2);
+    const decimalPlaces = parseInt(effectiveSettings.decimal_places || 2);
 
-    // Build numeral format string
     let formatString = '0,0';
     if (decimalPlaces > 0) {
         formatString += '.' + '0'.repeat(decimalPlaces);
     }
 
-    // Format using numeral with custom locale
     let formattedNumber = numeral(absAmount).format(formatString);
 
-    // Build formatted result
     let result;
     if (includeCurrencySymbol) {
-        const currencyPart = currencySettings.show_currency_code === 'yes'
-            ? `${currencySettings.currency_symbol} (${currencySettings.currency_code})`
-            : currencySettings.currency_symbol;
+        const currencyPart = effectiveSettings.show_currency_code === 'yes'
+            ? `${effectiveSettings.currency_symbol} (${effectiveSettings.currency_code})`
+            : effectiveSettings.currency_symbol;
 
-        if (currencySettings.symbol_position === 'before') {
+        if (effectiveSettings.symbol_position === 'before') {
             result = `${currencyPart} ${formattedNumber}`;
         } else {
             result = `${formattedNumber} ${currencyPart}`;
@@ -100,9 +112,8 @@ export const formatCurrency = (amount, settings = {}, includeCurrencySymbol = tr
         result = formattedNumber;
     }
 
-    // Handle negative format
     if (isNegative) {
-        if (currencySettings.negative_format === 'parentheses') {
+        if (effectiveSettings.negative_format === 'parentheses') {
             result = `(${result})`;
         } else {
             result = `-${result}`;

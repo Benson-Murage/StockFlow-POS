@@ -123,7 +123,6 @@ export default function SearchBox() {
                     }
                 })
                 .catch((error) => {
-                    console.error(error); // Log any errors
                     setLoading(false);
                 });
         }

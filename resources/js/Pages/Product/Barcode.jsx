@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
-import { Head, usePage } from "@inertiajs/react";
+import { Head, usePage, router } from "@inertiajs/react";
+import { Box, IconButton } from "@mui/material";
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { renderBarcodeTemplate, generateBarcodeInTemplate } from "@/lib/barcodeTemplateRenderer";
 
 export default function ProoductBarcode({
@@ -10,6 +12,10 @@ export default function ProoductBarcode({
 }) {
     const shop_name = usePage().props.settings.shop_name;
     const formattedPrice = product.selling_price ? `${product.selling_price}` : '';
+
+    const handleBack = () => {
+        router.visit('/products');
+    };
 
     const parsedBarcodeSettings = barcode_settings.barcode_settings
         ? JSON.parse(barcode_settings.barcode_settings)
@@ -44,8 +50,7 @@ export default function ProoductBarcode({
                     const response = await fetch('/api/barcode-template');
                     const data = await response.json();
                     templateToUse = data.template || '';
-                } catch (error) {
-                    console.error('Error fetching barcode template:', error);
+                 } catch (error) {
                 }
             }
 
@@ -84,6 +89,11 @@ export default function ProoductBarcode({
     return (
         <>
             <Head title="Barcode" />
+            <Box sx={{ p: 2, display: 'flex', justifyContent: 'flex-start' }}>
+                <IconButton onClick={handleBack} size="large" aria-label="Back to products">
+                    <ArrowBackIcon />
+                </IconButton>
+            </Box>
             <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedTemplate) }} />
         </>
     );

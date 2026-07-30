@@ -6,6 +6,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { PurchaseProvider } from './Context/PurchaseContext';
 import { SharedProvider } from './Context/SharedContext';
+import { ThemeProvider } from './Context/ThemeContext';
 import { useCurrencyStore } from './stores/currencyStore';
 
 const appName = import.meta.env.VITE_APP_NAME || 'StockFlowPOS';
@@ -32,7 +33,6 @@ createInertiaApp({
             try {
                 currencySettingsFromServer = JSON.parse(currencySettingsFromServer);
             } catch (e) {
-                console.error('Failed to parse currency settings:', e);
                 currencySettingsFromServer = {};
             }
         }
@@ -51,16 +51,12 @@ createInertiaApp({
             },
         });
 
-        // Debug: Log currency store values (dev only)
-        if (import.meta.env.DEV) {
-            console.log('🏪 Currency Store Initialized:', useCurrencyStore.getState().settings);
-            console.log('📦 Server Currency Settings:', currencySettingsFromServer);
-        }
-
         root.render(
             <PurchaseProvider>
                 <SharedProvider>
-                    <App {...props} />
+                    <ThemeProvider>
+                        <App {...props} />
+                    </ThemeProvider>
                 </SharedProvider>
             </PurchaseProvider>
         );

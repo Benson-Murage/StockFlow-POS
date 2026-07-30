@@ -13,11 +13,13 @@ import Grid from "@mui/material/Grid";
 import { DataGrid, GridToolbar } from "@mui/x-data-grid";
 import FindReplaceIcon from "@mui/icons-material/FindReplace";
 import DeleteIcon from "@mui/icons-material/HighlightOff";
+import AdjustIcon from "@mui/icons-material/Adjust";
 import dayjs from "dayjs";
 import Swal from "sweetalert2";
 import axios from "axios";
 import numeral from "numeral";
 import CustomPagination from "@/Components/CustomPagination";
+import SalaryAdjustmentDialog from "./Partials/SalaryAdjustmentDialog";
 
 const columns = (handleRowClick) => [
     { field: "id", headerName: "ID", width: 80 },
@@ -55,16 +57,25 @@ const columns = (handleRowClick) => [
     {
         field: "action",
         headerName: "Actions",
-        width: 150,
+        width: 200,
         align: "right",
         headerAlign: "right",
         renderCell: (params) => (
-            <IconButton
-                color="error"
-                onClick={() => handleRowClick(params.row, "delete_salary")}
-            >
-                <DeleteIcon />
-            </IconButton>
+            <>
+                <IconButton
+                    color="info"
+                    onClick={() => handleRowClick(params.row, "view_adjustments")}
+                    title="Adjustments"
+                >
+                    <AdjustIcon />
+                </IconButton>
+                <IconButton
+                    color="error"
+                    onClick={() => handleRowClick(params.row, "delete_salary")}
+                >
+                    <DeleteIcon />
+                </IconButton>
+            </>
         ),
     },
 ];
@@ -83,8 +94,12 @@ export default function Payroll({ salaries, employees, stores }) {
         setSelectedSalary(salary);
         if (action === "delete_salary") {
             deleteSalary(salary.id);
+        } else if (action === "view_adjustments") {
+            setAdjustmentsDialogOpen(true);
         }
     };
+
+    const [adjustmentsDialogOpen, setAdjustmentsDialogOpen] = useState(false);
 
     const deleteSalary = (salaryID) => {
         Swal.fire({
@@ -107,8 +122,7 @@ export default function Payroll({ salaries, employees, stores }) {
                             timerProgressBar: true,
                         });
                     })
-                    .catch((error) => {
-                        console.error("Deletion failed with errors:", error);
+                     .catch((error) => {
                     });
             }
         });
@@ -227,6 +241,13 @@ export default function Payroll({ salaries, employees, stores }) {
                     data={dataSalaries}
                 />
             </Grid>
+
+            <SalaryAdjustmentDialog
+                open={adjustmentsDialogOpen}
+                setOpen={setAdjustmentsDialogOpen}
+                salaryRecord={selectedSalary}
+                onSuccess={() => refreshSalaries(window.location.pathname)}
+            />
         </AuthenticatedLayout>
     );
 }

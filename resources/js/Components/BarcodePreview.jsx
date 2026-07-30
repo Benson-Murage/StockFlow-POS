@@ -45,12 +45,10 @@ const BarcodePreview = ({ template, barcodeSettings, templateData, maxHeight = '
                                 fontSize: barcodeSettings?.fontSize || 14,
                             });
                         }
-                    } catch (err) {
-                        console.error('Error generating barcode:', err);
+                     } catch (err) {
                     }
                 }, 100);
-            } catch (err) {
-                console.error('Error rendering template:', err);
+                 } catch (err) {
                 setError('Failed to render template');
                 setPreviewHtml('');
             }

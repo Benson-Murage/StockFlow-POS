@@ -65,7 +65,6 @@ export default function MpesaCheckoutDialog({ disabled }) {
 
     const handleDiscountChange = (event) => {
         const inputDiscount = event.target.value;
-        console.log('Mpesa discount changed:', inputDiscount);
         setDiscountValue(inputDiscount);
         
         const newDiscount = inputDiscount !== "" ? parseFloat(inputDiscount) : 0;
@@ -90,18 +89,13 @@ export default function MpesaCheckoutDialog({ disabled }) {
             });
             return;
         }
-        console.log('Mpesa dialog opened, current amountReceived:', amountReceived);
-        console.log('Current mpesaPhone:', mpesaPhone);
-        console.log('Current note:', note);
-        console.log('Current discountValue:', discountValue);
         // Don't reset discount - let user keep their input
         // Only set amount if it's currently empty or zero - preserve user's typing
         if (!amountReceived || amountReceived === '0') {
             const calculatedAmount = ((cartTotal - discount) + recalculatedCharges).toString();
             setAmountReceived(calculatedAmount);
-            console.log('Mpesa amount set to:', calculatedAmount);
         } else {
-            console.log('Preserving existing amount:', amountReceived);
+            // Preserving existing amount
         }
         // Don't reset mpesaPhone or note - let user keep their input
         setOpen(true);
@@ -171,24 +165,18 @@ export default function MpesaCheckoutDialog({ disabled }) {
                     router.visit('/receipt/' + resp.data.sale_id)
                 }
                 axios.get('/sale-notification/' + resp.data.sale_id)
-                    .then((resp) => {
-                        console.log("Notification sent successfully:", resp.data.success);
-                    })
-                    .catch((error) => {
-                        console.error("Failed to send notification:", error.response.data.error);
-                    });
+                    .then(() => {})
+                    .catch(() => {});
                 setOpen(false)
             })
-            .catch((error) => {
-                // console.error("Submission failed with errors:", error);
-                Swal.fire({
+             .catch((error) => {
+                 Swal.fire({
                     title: "Failed!",
                     text: error.response.data.error,
                     icon: "error",
                     showConfirmButton: true,
-                });
-                console.log(error);
-            }).finally(() => {
+                 });
+             }).finally(() => {
                 setLoading(false); // Reset submitting state
             });
     };
@@ -203,11 +191,6 @@ export default function MpesaCheckoutDialog({ disabled }) {
 
         const recalculatedChargeAmount = calculateChargesWithDiscount(discountAmount);
         setRecalculatedCharges(recalculatedChargeAmount);
-    }
-
-    // Debug logging
-    if (import.meta.env.DEV) {
-        console.log('MpesaCheckoutDialog rendering', { mpesaEnabled, mpesaEnvConfigured, isMpesaAvailable, disabled });
     }
 
     return (
@@ -270,8 +253,6 @@ export default function MpesaCheckoutDialog({ disabled }) {
                         name="mpesa_phone"
                         value={mpesaPhone}
                         onChange={(e) => {
-                            console.log('Phone number changed:', e.target.value);
-                            console.log('Phone input event fired');
                             setMpesaPhone(e.target.value);
                         }}
                         placeholder="2547XXXXXXXX"
@@ -349,8 +330,6 @@ export default function MpesaCheckoutDialog({ disabled }) {
                                 type="text"
                                 value={amountReceived}
                                 onChange={(e) => {
-                                    console.log('Mpesa amount changed:', e.target.value);
-                                    console.log('Mpesa amount input event fired');
                                     setAmountReceived(e.target.value);
                                 }}
                                 sx={{input: { textAlign: "center", fontSize: '2rem' } }}
@@ -373,7 +352,6 @@ export default function MpesaCheckoutDialog({ disabled }) {
                         sx={{ mb: '2rem', }}
                         value={note}
                         onChange={(e) => {
-                            console.log('Note changed:', e.target.value);
                             setNote(e.target.value);
                         }}
                         inputProps={{

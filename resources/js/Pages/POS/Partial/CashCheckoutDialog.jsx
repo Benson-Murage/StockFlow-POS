@@ -65,7 +65,6 @@ export default function CashCheckoutDialog({ disabled }) {
 
     const handleDiscountChange = (event) => {
         const inputDiscount = event.target.value;
-        console.log('Cash discount changed:', inputDiscount);
         setDiscountValue(inputDiscount);
         
         const newDiscount = inputDiscount !== "" ? parseFloat(inputDiscount) : 0;
@@ -76,17 +75,13 @@ export default function CashCheckoutDialog({ disabled }) {
     };
 
     const handleClickOpen = () => {
-        console.log('Cash dialog opened, current amountReceived:', amountReceived);
-        console.log('Current note:', note);
-        console.log('Current discountValue:', discountValue);
         // Don't reset discount - let user keep their input
         // Only set amount if it's currently empty or zero - preserve user's typing
         if (!amountReceived || amountReceived === '0') {
             const calculatedAmount = ((cartTotal - discount) + recalculatedCharges).toString();
             setAmountReceived(calculatedAmount);
-            console.log('Cash amount set to:', calculatedAmount);
         } else {
-            console.log('Preserving existing amount:', amountReceived);
+            // Preserving existing amount
         }
         // Don't reset note - let user keep their input
         setOpen(true);
@@ -153,27 +148,23 @@ export default function CashCheckoutDialog({ disabled }) {
                 } else {
                     router.visit('/receipt/' + resp.data.sale_id)
                 }
-                axios.get('/sale-notification/' + resp.data.sale_id)
-                    .then((resp) => {
-                        console.log("Notification sent successfully:", resp.data.success);
-                    })
-                    .catch((error) => {
-                        console.error("Failed to send notification:", error.response.data.error);
-                    });
+                        axios.get('/sale-notification/' + resp.data.sale_id)
+                            .then((resp) => {
+                                // Notification sent successfully
+                            })
+                            .catch((error) => {
+                                // Notification failed
+                            });
                 setOpen(false)
             })
-            .catch((error) => {
-                // console.error("Submission failed with errors:", error);
-                Swal.fire({
-                    title: "Failed!",
-                    text: error.response.data.error,
-                    icon: "error",
-                    showConfirmButton: true,
-                    // timer: 2000,
-                    // timerProgressBar: true,
-                });
-                console.log(error);
-            }).finally(() => {
+                .catch((error) => {
+                    Swal.fire({
+                        title: "Failed!",
+                        text: error.response.data.error,
+                        icon: "error",
+                        showConfirmButton: true,
+                    });
+                }).finally(() => {
                 setLoading(false); // Reset submitting state
             });
     };
@@ -245,10 +236,7 @@ export default function CashCheckoutDialog({ disabled }) {
                         }}
 
                         onChange={(event) => {
-                            console.log('Cash amount changed:', event.target.value);
-                            console.log('Cash amount input event fired');
                             const value = event.target.value;
-                            // Simple string assignment - preserve user's exact typing
                             setAmountReceived(value);
                         }}
 
@@ -345,7 +333,6 @@ export default function CashCheckoutDialog({ disabled }) {
                         sx={{ mt: '2rem', }}
                         value={note}
                         onChange={(e) => {
-                            console.log('Cash note changed:', e.target.value);
                             setNote(e.target.value);
                         }}
                         inputProps={{

@@ -46,7 +46,7 @@ export function OverViewCards() {
                     </p> */}
                         </CardContent>
                     </Card>
-                    <Card className="bg-green-300 text-green-950 cursor-pointer" onClick={() => window.location.href = route('sales.items.summary')}>
+                    <Card className="bg-green-300 text-green-950 cursor-pointer" onClick={() => window.location.href = '/sold-items-summary'}>
                         <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
                             <CardTitle className='text-sm font-medium'>Sold Items</CardTitle>
                             <PackageCheck />

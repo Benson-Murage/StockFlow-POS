@@ -297,6 +297,18 @@ class InventoryController extends Controller
         ]);
     }
 
+    public function inventoryTransferPage()
+    {
+        $stores = Store::select('id', 'name')->get();
+        $inventoryItems = InventoryItem::select('id', 'name', 'unit_type')->get();
+
+        return Inertia::render('Inventory/InventoryTransfer', [
+            'stores' => $stores,
+            'inventory_items' => $inventoryItems,
+            'pageLabel' => 'Stock Transfer',
+        ]);
+    }
+
     public function inventoryTransfer(Request $request)
     {
         $request->validate([

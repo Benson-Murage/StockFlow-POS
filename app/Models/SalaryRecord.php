@@ -47,6 +47,14 @@ class SalaryRecord extends Model
     }
 
     /**
+     * Get all adjustments for this salary record
+     */
+    public function adjustments()
+    {
+        return $this->hasMany(SalaryAdjustment::class);
+    }
+
+    /**
      * Get the employee that owns this salary record
      */
     public function employee()
@@ -60,5 +68,25 @@ class SalaryRecord extends Model
     public function store()
     {
         return $this->belongsTo(Store::class, 'store_id');
+    }
+
+    /**
+     * Get total adjustments amount
+     */
+    public function getTotalAdjustmentsAttribute()
+    {
+        return $this->adjustments()->sum('amount');
+    }
+
+    /**
+     * Get adjusted net salary
+     */
+    public function getAdjustedNetSalaryAttribute()
+    {
+        $totalAdjustments = $this->adjustments()->get()->reduce(function ($carry, $adjustment) {
+            return $carry + ($adjustment->type === 'deduction' || $adjustment->type === 'penalty' ? -$adjustment->amount : $adjustment->amount);
+        }, 0);
+
+        return $this->net_salary + $totalAdjustments;
     }
 }

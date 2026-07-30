@@ -63,9 +63,8 @@ import { X } from 'lucide-react';
           setSelectedUser(user); // Set selected user for editing
           setOpen(true);
         }
-        else if (action === "deactivate") {
-          console.log(user.id);
-          Swal.fire({
+         else if (action === "deactivate") {
+           Swal.fire({
             title: 'Are you sure?',
             text: `You won't be able to revert this action!`,
             icon: 'warning',

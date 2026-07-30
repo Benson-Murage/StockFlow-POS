@@ -29,6 +29,10 @@
         "laravel/sail": "^1.26",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.0",
+        "nunomaduro/larastan": "^2.0",
+        "pestphp/pest": "^3.0",
+        "pestphp/pest-plugin-laravel": "^2.0",
+        "phpstan/phpstan": "^1.11",
         "phpunit/phpunit": "^11.0.1"
     },
     "autoload": {
@@ -47,6 +51,8 @@
         "dev": [
             "npm run dev:all"
         ],
+        "test": "pest",
+        "test:coverage": "pest --coverage",
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

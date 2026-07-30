@@ -26,12 +26,11 @@ export default function CartSummary() {
     // Fetch active charges for the add dialog
     useEffect(() => {
         axios
-            .get('/api/charges/active')
+            .get('/charges/active')
             .then((resp) => {
                 setAvailableCharges(resp.data);
             })
-            .catch((error) => {
-                console.error('Failed to fetch charges:', error);
+             .catch((error) => {
             });
     }, []);
 

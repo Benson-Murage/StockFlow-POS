@@ -15,10 +15,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+            \App\Http\Middleware\SanitizeInputMiddleware::class,
             \App\Http\Middleware\SecurityHeadersMiddleware::class,
         ]);
 
-        // Register middleware aliases
         $middleware->alias([
             'check.installed' => \App\Http\Middleware\CheckInstalled::class,
             'superadmin' => \App\Http\Middleware\IsSuperAdmin::class,
@@ -26,6 +26,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'cors' => \App\Http\Middleware\Cors::class,
             'security.headers' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
             'refresh.token' => \App\Http\Middleware\RefreshTokenMiddleware::class,
+            'rate.limit.api' => \App\Http\Middleware\RateLimitMiddleware::class,
+            '2fa.confirmed' => \App\Http\Middleware\TwoFactorMiddleware::class,
+        ]);
+
+        $middleware->appendToGroup('api', [
+            \App\Http\Middleware\RefreshTokenMiddleware::class,
+            \App\Http\Middleware\RateLimitMiddleware::class,
         ]);
 
         // Apply automatic token refresh to all API routes.
@@ -33,7 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\RefreshTokenMiddleware::class,
         ]);
 
-        // Exclude API routes from CSRF (offline-first sync)
+        // Rate limit sensitive forms
         $middleware->validateCsrfTokens(except: [
             '/api/*',
             '/install/*',
