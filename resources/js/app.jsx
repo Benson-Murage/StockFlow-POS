@@ -8,6 +8,9 @@ import { PurchaseProvider } from './Context/PurchaseContext';
 import { SharedProvider } from './Context/SharedContext';
 import { ThemeProvider } from './Context/ThemeContext';
 import { useCurrencyStore } from './stores/currencyStore';
+import ErrorBoundary from './Components/ErrorBoundary';
+import OfflineIndicator from './Components/OfflineIndicator';
+import MuiTheme from './Components/MuiTheme';
 
 const appName = import.meta.env.VITE_APP_NAME || 'StockFlowPOS';
 
@@ -52,13 +55,18 @@ createInertiaApp({
         });
 
         root.render(
-            <PurchaseProvider>
-                <SharedProvider>
-                    <ThemeProvider>
-                        <App {...props} />
-                    </ThemeProvider>
-                </SharedProvider>
-            </PurchaseProvider>
+            <ErrorBoundary>
+                <OfflineIndicator />
+                <PurchaseProvider>
+                    <SharedProvider>
+                        <ThemeProvider>
+                            <MuiTheme>
+                                <App {...props} />
+                            </MuiTheme>
+                        </ThemeProvider>
+                    </SharedProvider>
+                </PurchaseProvider>
+            </ErrorBoundary>
         );
     },
     // progress: {

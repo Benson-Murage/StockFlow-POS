@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'security.headers' => \App\Http\Middleware\SecurityHeadersMiddleware::class,
             'refresh.token' => \App\Http\Middleware\RefreshTokenMiddleware::class,
             'rate.limit.api' => \App\Http\Middleware\RateLimitMiddleware::class,
+            'active.user' => \App\Http\Middleware\EnsureActiveUser::class,
             '2fa.confirmed' => \App\Http\Middleware\TwoFactorMiddleware::class,
         ]);
 

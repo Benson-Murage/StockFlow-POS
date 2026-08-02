@@ -4,50 +4,57 @@ namespace Tests\Unit\Services;
 
 use App\Models\User;
 use App\Services\TokenService;
-use Illuminate\Http\Request;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class);
+class TokenServiceTest extends TestCase
+{
+    use DatabaseMigrations;
 
-test('revoke token returns false for nonexistent token', function () {
-    $tokenService = new TokenService;
+    protected User $user;
 
-    expect($tokenService->revokeToken(99999))->toBeFalse();
-});
+    protected TokenService $tokenService;
 
-test('revoke all tokens returns zero for user with no tokens', function () {
-    $user = User::factory()->make();
-    $tokenService = new TokenService;
+    protected function setUp(): void
+    {
+        parent::setUp();
 
-    expect($tokenService->revokeAllTokens($user))->toBe(0);
-});
+        $this->user = User::factory()->create();
+        $this->tokenService = new TokenService();
+    }
 
-test('handle token refresh returns string', function () {
-    $user = User::factory()->create();
-    $tokenService = new TokenService;
+    public function test_revoke_token_returns_false_for_nonexistent_token(): void
+    {
+        $this->assertFalse($this->tokenService->revokeToken(99999));
+    }
 
-    $request = Request::create('/api/user', 'GET');
-    $request->setLaravelSession(app('session'));
+    public function test_revoke_all_tokens_returns_zero_for_user_with_no_tokens(): void
+    {
+        $this->assertSame(0, $this->tokenService->revokeAllTokens($this->user));
+    }
 
-    $token = $tokenService->handleTokenRefresh($user, $request);
+    public function test_handle_token_refresh_returns_string(): void
+    {
+        $request = request()->create('/api/user', 'GET');
 
-    expect($token)->toBeString()->not->toBeEmpty();
-});
+        $token = $this->tokenService->handleTokenRefresh($this->user, $request);
 
-test('revoke token int returns bool', function () {
-    $tokenService = new TokenService;
+        $this->assertIsString($token);
+        $this->assertNotEmpty($token);
+    }
 
-    expect($tokenService->revokeToken(1))->toBeBool();
-});
+    public function test_revoke_token_int_returns_bool(): void
+    {
+        $this->assertIsBool($this->tokenService->revokeToken(1));
+    }
 
-test('revoke token string returns bool', function () {
-    $tokenService = new TokenService;
+    public function test_revoke_token_string_returns_bool(): void
+    {
+        $this->assertIsBool($this->tokenService->revokeToken('abc123'));
+    }
 
-    expect($tokenService->revokeToken('abc123'))->toBeBool();
-});
-
-test('get active tokens returns array', function () {
-    $user = User::factory()->make();
-    $tokenService = new TokenService;
-
-    expect($tokenService->getActiveTokens($user))->toBeArray();
-});
+    public function test_get_active_tokens_returns_array(): void
+    {
+        $this->assertIsArray($this->tokenService->getActiveTokens($this->user));
+    }
+}

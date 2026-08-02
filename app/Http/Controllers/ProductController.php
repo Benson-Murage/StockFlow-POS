@@ -2,18 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Attachment;
-use App\Models\Collection;
-use App\Models\Contact;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductStock;
-use App\Models\PurchaseItem;
-use App\Models\QuantityAdjustment;
-use App\Models\SaleItem;
 use App\Models\Setting;
-use App\Models\Store;
-use Carbon\Carbon;
+use App\Repositories\Contracts\ProductRepositoryInterface;
+use App\Services\ProductService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,98 +18,16 @@ use Inertia\Inertia;
 
 class ProductController extends Controller
 {
-    public function getProducts($filters)
-    {
-        $query = ProductBatch::query();
-        $query->select(
-            'products.id',
-            'product_stocks.id as stock_id',
-            'product_batches.is_featured',
-            'product_batches.id AS batch_id',
-            'products.image_url',
-            'products.name',
-            'products.barcode',
-            DB::raw("COALESCE(products.sku, 'N/A') AS sku"),
-            DB::raw("COALESCE(product_batches.batch_number, 'N/A') AS batch_number"),
-            DB::raw("COALESCE(product_batches.expiry_date, 'N/A') AS expiry_date"),
-            'product_batches.cost',
-            'product_batches.price',
-            'product_batches.is_active',
-            DB::raw("COALESCE(product_stocks.quantity, '0') AS quantity"),
-            'product_stocks.store_id',
-            'products.alert_quantity',
-            'product_batches.contact_id',
-            'contacts.name as contact_name',
-            'product_batches.discount',
-            'product_batches.discount_percentage',
-        )
-            ->leftJoin('products', 'products.id', '=', 'product_batches.product_id') // Join with product_batches using product_id
-            ->leftJoin('product_stocks', 'product_batches.id', '=', 'product_stocks.batch_id') // Join with product_stocks using batch_id
-            ->leftJoin('contacts', 'product_batches.contact_id', '=', 'contacts.id'); // Join with product_stocks using batch_id
-
-        // Apply dynamic alert_quantity filter
-        if (! empty($filters['alert_quantity'])) {
-            $query->where('product_stocks.quantity', '<=', $filters['alert_quantity']);
-        }
-
-        if (isset($filters['store']) && ! empty($filters['store'] != 0)) {
-            $query->where('product_stocks.store_id', $filters['store']);
-        }
-
-        if (isset($filters['contact_id'])) {
-            $query->where('product_batches.contact_id', $filters['contact_id']);
-        }
-
-        // Apply filters based on the status
-        if (isset($filters['status']) && $filters['status'] == 0) {
-            $query->where('product_batches.is_active', 0);
-        } elseif (isset($filters['status']) && $filters['status'] == 'alert') {
-            $query->whereColumn('product_stocks.quantity', '<=', 'products.alert_quantity');
-            $query->where('product_batches.is_active', 1);
-        } elseif (isset($filters['status']) && $filters['status'] == 'out_of_stock') {
-            $query->where('product_stocks.quantity', '<=', 0);
-            $query->where('products.is_stock_managed', 1);
-            $query->where('product_batches.is_active', 1);
-        } else {
-            $query->where('product_batches.is_active', 1);
-        }
-
-        // Apply search query if provided
-        if (! empty($filters['search_query'])) {
-            $query->where(function ($query) use ($filters) {
-                $query->where('products.barcode', 'LIKE', '%'.$filters['search_query'].'%')
-                    ->orWhere('products.name', 'LIKE', '%'.$filters['search_query'].'%');
-            });
-        }
-
-        $perPage = $filters['per_page'] ?? 100; // Default to 25 items per page
-        $query->orderBy('products.id', 'desc');
-        $results = $query->paginate($perPage);
-        $results->appends($filters);
-
-        // Convert image_url to proper storage URLs
-        $results->getCollection()->transform(function ($item) {
-            if (! empty($item->image_url)) {
-                $item->image_url = Storage::url($item->image_url);
-            }
-
-            return $item;
-        });
-
-        return $results;
-    }
+    public function __construct(private ProductService $productService) {}
 
     public function index(Request $request)
     {
         $filters = $request->only(['store', 'search_query', 'status', 'alert_quantity', 'per_page', 'contact_id']);
+        $products = $this->productService->getProducts($filters);
 
-        $products = $this->getProducts($filters);
+        $stores = \App\Models\Store::select('id', 'name')->get();
+        $contacts = \App\Models\Contact::select('id', 'name', 'balance')->vendors()->get();
 
-        // return response()->json($products);
-        $stores = Store::select('id', 'name')->get();
-        $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
-
-        // Render the 'Products' component with data
         return Inertia::render('Product/Product', [
             'products' => $products,
             'stores' => $stores,
@@ -126,416 +39,107 @@ class ProductController extends Controller
 
     public function create()
     {
-        $miscSettings = Setting::getMiscSettings();
-        $incrementValue = Setting::where('meta_key', 'product_code_increment')->value('meta_value');
-        $incrementValue = $incrementValue ? $incrementValue : 1000;
+        $data = $this->productService->getFormData();
 
-        $lastProduct = Product::latest('id')->first();
-        do {
-            $nextItemCode = $lastProduct ? ((int) $lastProduct->id + (int) $incrementValue + 1) : (int) $incrementValue + 1;
-            $lastProduct = Product::where('barcode', $nextItemCode)->first();
-            $incrementValue++; // Increment the value to ensure uniqueness
-        } while ($lastProduct);
-
-        $collection = Collection::select('id', 'name', 'collection_type')->get();
-        $contacts = Contact::select('id', 'name')->vendors()->get();
-
-        // Render the 'Product/ProductForm' component for adding a new product
         return Inertia::render('Product/ProductForm', [
-            'collection' => $collection, // Example if you have categories
-            'product_code' => $nextItemCode,
+            'collection' => $data['collection'],
+            'product_code' => $data['product_code'],
             'pageLabel' => 'Product Details',
-            'contacts' => $contacts,
-            'product_alert' => $miscSettings['product_alert'] ?? 3,
-            'misc_setting' => $miscSettings,
+            'contacts' => $data['contacts'],
+            'product_alert' => $data['product_alert'],
+            'misc_setting' => $data['misc_setting'],
         ]);
     }
 
     public function find($id)
     {
-        $miscSettings = Setting::getMiscSettings();
-        $collection = Collection::select('id', 'name', 'collection_type')->get();
-        $product = Product::findOrFail($id);
+        $data = $this->productService->getProductFormData($id);
 
-        $metaData = $product->meta_data;
-        if (in_array($product->product_type, ['reload', 'commission']) && isset($metaData['fixed_commission'])) {
-            $product->fixed_commission = $metaData['fixed_commission'];
-        }
-        $product->meta_data = $metaData;
-
-        if (! empty($product->image_url)) {
-            // If the image URL exists and is not empty
-            $product->image_url = Storage::url($product->image_url);
-        }
-
-        // Load batches for this product
-        $batches = ProductBatch::where('product_id', $id)
-            ->select('id', 'product_id', 'batch_number', 'cost', 'price', 'discount', 'discount_percentage', 'expiry_date', 'is_active', 'is_featured', 'contact_id')
-            ->with('contact:id,name')
-            ->get();
-
-        $product->batches = $batches;
-
-        // Load the product's current collections
-        $product->collection_ids = $product->collections()->pluck('collections.id')->toArray();
-
-        // Render the 'Product/ProductForm' component for adding a new product
         return Inertia::render('Product/ProductForm', [
-            'collection' => $collection, // Example if you have categories
-            'product' => $product,
+            'collection' => $data['collection'],
+            'product' => $data['product'],
             'pageLabel' => 'Product Details',
-            'misc_setting' => $miscSettings,
+            'misc_setting' => $data['misc_setting'],
         ]);
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'sku' => 'nullable|string|unique:products',
-            'barcode' => 'nullable|string|unique:products',
-            'featured_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10000',
-            'unit' => 'nullable|string|max:100',
-            'quantity' => 'required|numeric|min:0',
-            'alert_quantity' => 'nullable|numeric|min:0',
-            'cost' => 'required|numeric|min:0',
-            'price' => 'required|numeric|min:0',
-            'is_stock_managed' => 'boolean',
-            'is_active' => 'boolean',
-            'brand_id' => 'nullable|exists:collections,id',
-            'category_id' => 'nullable|exists:collections,id',
-            'discount' => 'nullable|numeric|min:0',
-            'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'collection_ids' => 'nullable|array',
-            'collection_ids.*' => 'exists:collections,id',
-        ]);
-
-        $imageUrl = null;
-        $attachment = null;
-        if ($request->hasFile('featured_image')) {
-            $folderPath = 'uploads/'.date('Y').'/'.date('m');
-            $imageUrl = $request->file('featured_image')->store($folderPath, 'public'); // Store the image in the public disk
-
-            // Create an attachment using the Attachment model
-            $attachment = Attachment::create([
-                'path' => $imageUrl, // Path where the image is stored
-                'file_name' => $request->name,
-                'size' => $request->file('featured_image')->getSize(), // File size in bytes
-                'attachment_type' => 'image', // Type of attachment
-                'alt_text' => $request->name, // Optional alt text
-                'title' => $request->name, // Optional title
-                'description' => $request->description ?? null, // Optional description
-            ]);
-        }
-
-        // Prepare meta_data (convert to JSON)
-        $metaData = $request->meta_data ?? []; // If no meta_data is provided, default to an empty array
-
-        // Check if the product type is 'reload' and add specific fields (e.g., fixed_commission) to meta_data
-        if (in_array($request->product_type, ['reload', 'commission'])) {
-            $metaData['fixed_commission'] = $request->fixed_commission ?? 0; // Optional fixed_commission field
-        }
-
-        $product = Product::create([
-            'name' => $request->name,
-            'description' => $request->description,
-            'sku' => $request->sku,
-            'barcode' => $request->barcode,
-            'image_url' => $imageUrl, // Save the image path
-            'attachment_id' => $attachment ? $attachment->id : null,
-            'unit' => $request->unit,
-            'quantity' => $request->quantity,
-            'alert_quantity' => $request->alert_quantity ?? 5,
-            'is_stock_managed' => $request->is_stock_managed,
-            'is_active' => 1,
-            'brand_id' => $request->brand_id,
-            'category_id' => $request->category_id,
-            'product_type' => $request->product_type,
-            'meta_data' => $metaData,
-        ]);
-
-        $productBatch = ProductBatch::create([
-            'product_id' => $product->id,
-            'batch_number' => $request->batch_number ?: 'DEFAULT',
-            'expiry_date' => $request->expiry_date ? Carbon::parse($request->expiry_date)->format('Y-m-d') : null,
-            'cost' => $request->cost,
-            'price' => $request->price,
-            'contact_id' => $request->contact_id,
-            'discount' => $request->discount,
-            'discount_percentage' => $request->discount_percentage,
-        ]);
-
-        ProductStock::create([
-            'store_id' => 1,
-            'batch_id' => $productBatch->id, // Use the batch ID from the created ProductBatch
-            'quantity' => $request->quantity,
-            'product_id' => $product->id,
-        ]);
-
-        // Sync collections for the new product
-        if ($request->has('collection_ids') && is_array($request->collection_ids)) {
-            $product->collections()->sync($request->collection_ids);
-        }
+        $product = $this->productService->storeProduct($request);
 
         return redirect()->route('products.index')->with('success', 'Product created successfully!');
     }
 
-    /**
-     * Quick-create a product from a scanned barcode in one step.
-     *
-     * Creates the Product + default ProductBatch + ProductStock (in the active store)
-     * inside a single transaction and returns a POS-ready product payload so the
-     * caller can immediately add it to the cart or the products list.
-     */
     public function quickCreateByBarcode(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'barcode' => 'nullable|string|unique:products,barcode',
-            'cost' => 'required|numeric|min:0',
-            'price' => 'required|numeric|min:0',
-            'quantity' => 'nullable|numeric|min:0',
-            'alert_quantity' => 'nullable|numeric|min:0',
-            'is_stock_managed' => 'nullable|boolean',
-            'category_id' => 'nullable|exists:collections,id',
-            'unit' => 'nullable|string|max:100',
+        $product = $this->productService->quickCreateByBarcode($request);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Product created successfully!',
+            'product' => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'barcode' => $product->barcode,
+                'sku' => $product->sku,
+                'image_url' => null,
+                'is_stock_managed' => (int) $product->is_stock_managed,
+                'batch_number' => $product->batches->first()->batch_number ?? 'DEFAULT',
+                'batch_id' => $product->batches->first()->id ?? null,
+                'cost' => (float) ($product->batches->first()->cost ?? 0),
+                'price' => (float) ($product->batches->first()->price ?? 0),
+                'quantity' => (float) ($product->stocks->first()->quantity ?? 0),
+                'stock_quantity' => (float) ($product->stocks->first()->quantity ?? 0),
+                'product_type' => $product->product_type,
+                'alert_quantity' => (int) $product->alert_quantity,
+                'discount' => 0,
+                'discount_percentage' => 0,
+                'meta_data' => $product->meta_data,
+            ],
         ]);
-
-        // Resolve the active store (session first, then user's store, then first store).
-        $storeId = session('store_id')
-            ?? (Auth::user() ? Auth::user()->store_id : null)
-            ?? optional(Store::first())->id;
-
-        if (! $storeId) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No active store found. Please set up a store first.',
-            ], 422);
-        }
-
-        $quantity = $validated['quantity'] ?? 0;
-        $isStockManaged = $request->boolean('is_stock_managed', true);
-
-        DB::beginTransaction();
-        try {
-            $product = Product::create([
-                'name' => $validated['name'],
-                'barcode' => $validated['barcode'] ?? null,
-                'unit' => $validated['unit'] ?? null,
-                'quantity' => $quantity,
-                'alert_quantity' => $validated['alert_quantity'] ?? 5,
-                'is_stock_managed' => $isStockManaged,
-                'is_active' => 1,
-                'category_id' => $validated['category_id'] ?? null,
-                'product_type' => 'normal',
-                'meta_data' => [],
-            ]);
-
-            $productBatch = ProductBatch::create([
-                'product_id' => $product->id,
-                'batch_number' => 'DEFAULT',
-                'cost' => $validated['cost'],
-                'price' => $validated['price'],
-                'is_active' => 1,
-            ]);
-
-            $productStock = ProductStock::create([
-                'store_id' => $storeId,
-                'batch_id' => $productBatch->id,
-                'product_id' => $product->id,
-                'quantity' => $quantity,
-            ]);
-
-            if (! empty($validated['category_id'])) {
-                $product->collections()->sync([$validated['category_id']]);
-            }
-
-            DB::commit();
-
-            // Shape the response to match the POS /products/search item structure
-            // so the frontend can add it straight to the cart.
-            return response()->json([
-                'success' => true,
-                'message' => 'Product created successfully!',
-                'product' => [
-                    'id' => $product->id,
-                    'name' => $product->name,
-                    'barcode' => $product->barcode,
-                    'sku' => $product->sku,
-                    'image_url' => null,
-                    'is_stock_managed' => (int) $product->is_stock_managed,
-                    'batch_number' => $productBatch->batch_number,
-                    'batch_id' => $productBatch->id,
-                    'cost' => (float) $productBatch->cost,
-                    'price' => (float) $productBatch->price,
-                    'quantity' => (float) $productStock->quantity,
-                    'stock_quantity' => (float) $productStock->quantity,
-                    'product_type' => $product->product_type,
-                    'alert_quantity' => (int) $product->alert_quantity,
-                    'discount' => 0,
-                    'discount_percentage' => 0,
-                    'meta_data' => $product->meta_data,
-                ],
-            ]);
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to create product: '.$e->getMessage(),
-            ], 500);
-        }
     }
 
     public function update(Request $request, $id)
     {
-        // Validate the incoming request
-        $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'sku' => 'nullable|string|unique:products,sku,'.$id, // Ensure SKU is unique except for the current product
-            'barcode' => 'nullable|string|unique:products,barcode,'.$id,
-            'featured_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10000', // Image validation
-            'unit' => 'nullable|string|max:100',
-            'alert_quantity' => 'nullable|numeric|min:0',
-            'is_stock_managed' => 'boolean',
-            'is_active' => 'boolean',
-            'brand_id' => 'nullable|exists:collections,id',
-            'category_id' => 'nullable|exists:collections,id',
-            'collection_ids' => 'nullable|array',
-            'collection_ids.*' => 'exists:collections,id',
-        ]);
+        $this->productService->updateProduct($request, (int) $id);
 
-        DB::beginTransaction();
-
-        try {
-            // Find the product by ID, or fail if it doesn't exist
-            $product = Product::findOrFail($id);
-
-            // Handle image deletion or upload
-            $imageUrl = $product->image_url; // Retain the current image URL
-            $attachment = null;
-
-            // Check if user wants to delete the image
-            if ($request->delete_image == 1) {
-                // Delete the current image
-                if ($product->image_url && Storage::disk('public')->exists($product->image_url)) {
-                    Storage::disk('public')->delete($product->image_url);
-                }
-                // Delete the old attachment record
-                if ($product->attachment_id) {
-                    $oldAttachment = Attachment::find($product->attachment_id);
-                    if ($oldAttachment) {
-                        $oldAttachment->delete();
-                    }
-                }
-                $imageUrl = null; // Set image URL to null
-            } elseif ($request->hasFile('featured_image')) {
-                // Handle new image upload
-                $folderPath = 'uploads/'.date('Y').'/'.date('m');
-                $imageUrl = $request->file('featured_image')->store($folderPath, 'public'); // Store new image and replace the old one
-
-                // Create an attachment using the Attachment model
-                $attachment = Attachment::create([
-                    'path' => $imageUrl, // Path where the image is stored
-                    'file_name' => $request->name, // Original file name
-                    'size' => $request->file('featured_image')->getSize(), // File size in bytes
-                    'attachment_type' => 'image', // Type of attachment
-                    'alt_text' => $request->name, // Optional alt text
-                    'title' => $request->name, // Optional title
-                    'description' => $request->description ?? null, // Optional description
-                ]);
-
-                // If the product already has an attachment_id, delete the old attachment
-                if ($product->attachment_id) {
-                    $oldAttachment = Attachment::find($product->attachment_id);
-                    if ($oldAttachment) {
-                        // Delete the file from storage
-                        Storage::disk('public')->delete($oldAttachment->path);
-                        // Delete the old attachment record
-                        $oldAttachment->delete();
-                    }
-                }
-            }
-
-            $metaData = $product->meta_data ?? [];
-            if (in_array($request->product_type, ['reload', 'commission']) && $request->has('fixed_commission')) {
-                $metaData['fixed_commission'] = $request->fixed_commission;
-            }
-
-            // Update the product with new values
-            $product->update([
-                'name' => $request->name,
-                'description' => $request->description,
-                'sku' => $request->sku,
-                'barcode' => $request->barcode,
-                'image_url' => $imageUrl, // Update the image URL if a new image was uploaded
-                'attachment_id' => $attachment ? $attachment->id : ($request->delete_image == 1 ? null : $product->attachment_id),
-                'unit' => $request->unit,
-                'alert_quantity' => $request->alert_quantity ?? 5, // Use default alert_quantity if null
-                'is_stock_managed' => $request->is_stock_managed,
-                'is_active' => $request->is_active ?? 1, // Default to active if not provided
-                'brand_id' => $request->brand_id,
-                'category_id' => $request->category_id,
-                'product_type' => $request->product_type,
-                'meta_data' => $metaData,
-            ]);
-
-            // Sync collections for the updated product
-            if ($request->has('collection_ids')) {
-                $product->collections()->sync($request->collection_ids ?? []);
-            }
-
-            DB::commit();
-
-            // Return a response, or redirect to a specific page
-            return redirect()->route('products.index')->with('success', 'Product updated successfully!');
-        } catch (\Exception $e) {
-            // Rollback the transaction if something failed
-            DB::rollBack();
-
-            // Return an error response
-            return redirect()->back()->withErrors(['error' => 'Failed to update product: '.$e->getMessage()]);
-        }
+        return redirect()->route('products.index')->with('success', 'Product updated successfully!');
     }
 
     public function searchProduct(Request $request)
     {
-        $search_query = $request->input('search_query');
-        $is_purchase = $request->input('is_purchase', 0);
+        $searchQuery = $request->input('search_query');
+        $isPurchase = $request->input('is_purchase', 0);
 
         $products = Product::select(
             'products.id',
             'products.image_url',
             'products.name',
             'products.barcode',
-            // DB::raw("COALESCE(products.sku, 'N/A') AS sku"), //if we comment it, it will not generate on front end
             'products.is_stock_managed',
-            DB::raw("COALESCE(product_batches.batch_number, 'N/A') AS batch_number"),
+            \Illuminate\Support\Facades\DB::raw("COALESCE(product_batches.batch_number, 'N/A') AS batch_number"),
             'product_batches.cost',
             'product_batches.price',
             'product_batches.id AS batch_id',
-            DB::raw('COALESCE(product_stocks.quantity, 0) AS quantity'),
-            DB::raw('COALESCE(product_stocks.quantity, 0) AS stock_quantity'),
+            \Illuminate\Support\Facades\DB::raw('COALESCE(product_stocks.quantity, 0) AS quantity'),
+            \Illuminate\Support\Facades\DB::raw('COALESCE(product_stocks.quantity, 0) AS stock_quantity'),
             'products.meta_data',
             'products.product_type',
             'products.alert_quantity',
             'product_batches.discount',
             'product_batches.discount_percentage',
         )
-            ->leftJoin('product_batches', 'products.id', '=', 'product_batches.product_id') // Join with product_batches using product_id
-            ->leftJoin('product_stocks', 'product_batches.id', '=', 'product_stocks.batch_id') // Join with product_stocks using batch_id
+            ->leftJoin('product_batches', 'products.id', '=', 'product_batches.product_id')
+            ->leftJoin('product_stocks', 'product_batches.id', '=', 'product_stocks.batch_id')
             ->leftJoin('collections', 'products.category_id', '=', 'collections.id')
             ->where('product_batches.is_active', 1)
-            ->where(function ($query) use ($search_query) {
-                $query->where('barcode', 'like', $search_query.'%')
-                    ->orWhere('sku', 'like', '%'.$search_query.'%')
-                    ->orWhere('products.name', 'like', '%'.$search_query.'%');
+            ->where(function ($query) use ($searchQuery) {
+                $query->where('barcode', 'like', $searchQuery.'%')
+                    ->orWhere('sku', 'like', '%'.$searchQuery.'%')
+                    ->orWhere('products.name', 'like', '%'.$searchQuery.'%');
             });
 
-        // it means, If it is a sale
-        if ($is_purchase == 0) {
+        if ($isPurchase == 0) {
             $products = $products->where('product_stocks.store_id', session('store_id', Auth::user()->store_id));
         }
 
@@ -561,7 +165,6 @@ class ProductController extends Controller
             )
             ->limit(10)->get();
 
-        // Convert image_url to proper storage URLs
         $products = $products->map(function ($item) {
             if (! empty($item->image_url)) {
                 $item->image_url = Storage::url($item->image_url);
@@ -577,48 +180,12 @@ class ProductController extends Controller
 
     public function storeNewBatch(Request $request)
     {
-        // Support both 'new_batch' (legacy) and 'batch_number' (new) field names
-        $batchNumber = $request->input('batch_number') ?? $request->input('new_batch');
-
-        // Validate the incoming request data
-        $validatedData = $request->validate(
-            [
-                'id' => 'required|exists:products,id', // Ensure product_id exists in products table
-                'cost' => 'required|numeric|min:0',
-                'price' => 'required|numeric|min:0',
-                'discount' => 'nullable|numeric|min:0',
-                'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            ]
-        );
-
-        // Validate batch_number uniqueness separately
-        $batchExists = ProductBatch::where('product_id', $validatedData['id'])
-            ->where('batch_number', $batchNumber)
-            ->exists();
-
-        if ($batchExists) {
-            return response()->json([
-                'message' => 'The batch number is already in use for this product.',
-            ], 422);
-        }
-
-        $batch = ProductBatch::create([
-            'product_id' => $validatedData['id'],
-            'batch_number' => $batchNumber,
-            'cost' => $validatedData['cost'],
-            'price' => $validatedData['price'],
-            'expiry_date' => $request->expiry_date ? Carbon::parse($request->expiry_date)->format('Y-m-d') : null,
-            'is_active' => $request->is_active ?? 1,
-            'is_featured' => $request->is_featured ?? 0,
-            'contact_id' => $request->contact_id,
-            'discount' => $validatedData['discount'],
-            'discount_percentage' => $validatedData['discount_percentage'],
-        ]);
+        $result = $this->productService->storeNewBatch($request);
 
         return response()->json([
             'message' => 'Batch created successfully',
-            'batch_id' => $batch->id,
-            'batch' => $batch,
+            'batch_id' => $result->id,
+            'batch' => $result,
         ]);
     }
 
@@ -626,30 +193,27 @@ class ProductController extends Controller
     {
         $cost = $request->input('cost');
         $batchNumber = $request->input('batch_number');
-        $product_id = $request->input('id');
+        $productId = $request->input('id');
 
-        // Check if the batch exists with the exact product, cost, and batch_number
-        $batch = ProductBatch::where('product_id', $product_id)
+        $batch = ProductBatch::where('product_id', $productId)
             ->where('batch_number', $batchNumber)
             ->first();
 
-        $product = Product::find($product_id);
+        $product = Product::find($productId);
 
-        $status = 'new'; // Default to 'new' batch
-        $message = 'New batch created'; // Default message
+        $status = 'new';
+        $message = 'New batch created';
         $batchResponse = null;
 
         if ($batch && $product->product_type == 'simple') {
             if ($batch->cost == $cost) {
-                // Same cost and batch, set to existing
                 $status = 'existing';
                 $message = 'Batch found';
-                $batchResponse = $batch; // Return existing batch details
+                $batchResponse = $batch;
             } else {
-                // Different cost but same batch number, treat as new
                 $status = 'invalid';
                 $message = 'Batch with different cost, please create a new batch';
-                $batchResponse = null; // No batch, create a new one
+                $batchResponse = null;
             }
         }
 
@@ -684,9 +248,9 @@ class ProductController extends Controller
             'is_active' => $request->is_active ?? 0,
             'is_featured' => $request->is_featured ?? 0,
             'contact_id' => $request->contact_id,
-            'discount' => $validatedData['discount'],
-            'discount_percentage' => $validatedData['discount_percentage'],
-            'expiry_date' => $request->expiry_date ? Carbon::parse($request->expiry_date)->format('Y-m-d') : null,
+            'discount' => $validatedData['discount'] ?? 0,
+            'discount_percentage' => $validatedData['discount_percentage'] ?? 0,
+            'expiry_date' => $request->expiry_date ? \Carbon\Carbon::parse($request->expiry_date)->format('Y-m-d') : null,
         ];
 
         $batch->update($updateData);
@@ -714,45 +278,26 @@ class ProductController extends Controller
 
     public function deleteBatch($batch_id)
     {
-        $batch = ProductBatch::findOrFail($batch_id);
+        $result = $this->productService->deleteBatch($batch_id);
 
-        // Check if this is the only batch for the product
-        $batchCount = ProductBatch::where('product_id', $batch->product_id)->count();
+        if ($result['can_delete']) {
+            ProductBatch::findOrFail($batch_id)->delete();
 
-        if ($batchCount <= 1) {
             return response()->json([
-                'message' => 'Cannot delete the last batch for a product. A product must have at least one batch.',
-            ], 422);
+                'message' => 'Batch deleted successfully',
+            ], 200);
         }
-
-        // Check if batch is used in other tables
-        $saleItemCount = SaleItem::where('batch_id', $batch_id)->count();
-        $purchaseItemCount = PurchaseItem::where('batch_id', $batch_id)->count();
-        $quantityAdjustmentCount = QuantityAdjustment::where('batch_id', $batch_id)->count();
-        $productStockCount = ProductStock::where('batch_id', $batch_id)->count();
-
-        if ($saleItemCount > 0 || $purchaseItemCount > 0 || $quantityAdjustmentCount > 0 || $productStockCount > 0) {
-            return response()->json([
-                'message' => 'Cannot delete this batch. It is already in use in sales, purchases, stock adjustments, or inventory records.',
-                'details' => [
-                    'sales' => $saleItemCount,
-                    'purchases' => $purchaseItemCount,
-                    'adjustments' => $quantityAdjustmentCount,
-                    'stock_records' => $productStockCount,
-                ],
-            ], 422);
-        }
-
-        $batch->delete();
 
         return response()->json([
-            'message' => 'Batch deleted successfully',
-        ], 200);
+            'message' => $result['message'],
+            'details' => $result['details'],
+        ], 422);
     }
 
     public function getProductsResponse($store_id)
     {
-        $products = $this->getProducts($store_id);
+        $filters = ['store' => $store_id];
+        $products = $this->productService->getProducts($filters);
 
         return response()->json([
             'products' => $products,
@@ -775,16 +320,15 @@ class ProductController extends Controller
         ])->get();
         $settingArray = $settings->pluck('meta_value', 'meta_key')->all();
         if (! empty($settingArray['shop_logo'])) {
-            $settingArray['shop_logo'] = \Illuminate\Support\Facades\Storage::url($settingArray['shop_logo']);
+            $settingArray['shop_logo'] = Storage::url($settingArray['shop_logo']);
         }
 
-        $templateName = 'barcode-template.html'; // or get this from the request
+        $templateName = 'barcode-template.html';
         $templatePath = storage_path("app/public/templates/{$templateName}");
         $content = File::exists($templatePath) ? File::get($templatePath) : '';
 
         $template = Setting::where('meta_key', 'barcode-template')->first();
 
-        // Render the 'Products' component with data
         return Inertia::render('Product/Barcode', [
             'product' => $product,
             'barcode_settings' => $settingArray,
@@ -823,82 +367,11 @@ class ProductController extends Controller
 
     public function bulkUpdate(Request $request)
     {
-        $validated = $request->validate([
-            'product_ids' => 'required|array|min:1',
-            'product_ids.*' => 'exists:products,id',
-            'action' => 'required|string|in:update_price,update_cost,update_status,assign_collection,apply_discount,mark_featured',
-            'value' => 'nullable|string',
-            'collection_id' => 'nullable|exists:collections,id',
-        ]);
+        $this->productService->bulkUpdate($request->all());
 
-        DB::beginTransaction();
-        try {
-            $productIds = $validated['product_ids'];
-            $action = $validated['action'];
-            $value = $validated['value'];
-            $collectionId = $validated['collection_id'];
-
-            foreach ($productIds as $productId) {
-                $product = Product::findOrFail($productId);
-
-                switch ($action) {
-                    case 'update_price':
-                        if ($value !== null) {
-                            $batch = ProductBatch::where('product_id', $productId)->first();
-                            if ($batch) {
-                                $batch->update(['price' => $value]);
-                            }
-                        }
-                        break;
-
-                    case 'update_cost':
-                        if ($value !== null) {
-                            $batch = ProductBatch::where('product_id', $productId)->first();
-                            if ($batch) {
-                                $batch->update(['cost' => $value]);
-                            }
-                        }
-                        break;
-
-                    case 'update_status':
-                        if ($value) {
-                            $product->update(['status' => $value]);
-                        }
-                        break;
-
-                    case 'assign_collection':
-                        if ($collectionId) {
-                            $product->collections()->syncWithoutDetaching([$collectionId]);
-                        }
-                        break;
-
-                    case 'apply_discount':
-                        if ($value !== null) {
-                            ProductBatch::where('product_id', $productId)->update([
-                                'discount_percentage' => $value,
-                            ]);
-                        }
-                        break;
-
-                    case 'mark_featured':
-                        ProductBatch::where('product_id', $productId)->update(['is_featured' => true]);
-                        break;
-                }
-            }
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => count($productIds).' products updated successfully',
-            ], 200);
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Error updating products: '.$e->getMessage(),
-            ], 500);
-        }
+        return response()->json([
+            'success' => true,
+            'message' => count($request->product_ids).' products updated successfully',
+        ], 200);
     }
 }

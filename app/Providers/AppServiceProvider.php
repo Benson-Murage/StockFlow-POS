@@ -75,39 +75,43 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Register audit observers for all critical models
-        if (Schema::hasTable('audit_logs')) {
-            User::observe(AuditObserver::class);
-            Sale::observe(AuditObserver::class);
-            SaleItem::observe(AuditObserver::class);
-            Purchase::observe(AuditObserver::class);
-            PurchaseItem::observe(AuditObserver::class);
-            PurchaseTransaction::observe(AuditObserver::class);
-            Product::observe(AuditObserver::class);
-            ProductBatch::observe(AuditObserver::class);
-            ProductStock::observe(AuditObserver::class);
-            Contact::observe(AuditObserver::class);
-            Employee::observe(AuditObserver::class);
-            SalaryRecord::observe(AuditObserver::class);
-            EmployeeBalanceLog::observe(AuditObserver::class);
-            Expense::observe(AuditObserver::class);
-            CashLog::observe(AuditObserver::class);
-            Transaction::observe(AuditObserver::class);
-            Cheque::observe(AuditObserver::class);
-            Quotation::observe(AuditObserver::class);
-            QuotationItem::observe(AuditObserver::class);
-            InventoryItem::observe(AuditObserver::class);
-            InventoryTransaction::observe(AuditObserver::class);
-            InventoryTransactionItem::observe(AuditObserver::class);
-            InventoryItemStore::observe(AuditObserver::class);
-            Store::observe(AuditObserver::class);
-            MpesaPayment::observe(AuditObserver::class);
-            Collection::observe(AuditObserver::class);
-            LoyaltyPointTransaction::observe(AuditObserver::class);
-            QuantityAdjustment::observe(AuditObserver::class);
-            ReloadAndBillMeta::observe(AuditObserver::class);
-            SalaryAdjustment::observe(AuditObserver::class);
-            SaleTemplate::observe(AuditObserver::class);
-            Attachment::observe(AuditObserver::class);
+        try {
+            if (Schema::hasTable('audit_logs')) {
+                User::observe(AuditObserver::class);
+                Sale::observe(AuditObserver::class);
+                SaleItem::observe(AuditObserver::class);
+                Purchase::observe(AuditObserver::class);
+                PurchaseItem::observe(AuditObserver::class);
+                PurchaseTransaction::observe(AuditObserver::class);
+                Product::observe(AuditObserver::class);
+                ProductBatch::observe(AuditObserver::class);
+                ProductStock::observe(AuditObserver::class);
+                Contact::observe(AuditObserver::class);
+                Employee::observe(AuditObserver::class);
+                SalaryRecord::observe(AuditObserver::class);
+                EmployeeBalanceLog::observe(AuditObserver::class);
+                Expense::observe(AuditObserver::class);
+                CashLog::observe(AuditObserver::class);
+                Transaction::observe(AuditObserver::class);
+                Cheque::observe(AuditObserver::class);
+                Quotation::observe(AuditObserver::class);
+                QuotationItem::observe(AuditObserver::class);
+                InventoryItem::observe(AuditObserver::class);
+                InventoryTransaction::observe(AuditObserver::class);
+                InventoryTransactionItem::observe(AuditObserver::class);
+                InventoryItemStore::observe(AuditObserver::class);
+                Store::observe(AuditObserver::class);
+                MpesaPayment::observe(AuditObserver::class);
+                Collection::observe(AuditObserver::class);
+                LoyaltyPointTransaction::observe(AuditObserver::class);
+                QuantityAdjustment::observe(AuditObserver::class);
+                ReloadAndBillMeta::observe(AuditObserver::class);
+                SalaryAdjustment::observe(AuditObserver::class);
+                SaleTemplate::observe(AuditObserver::class);
+                Attachment::observe(AuditObserver::class);
+            }
+        } catch (\Throwable $e) {
+            // Skip observer registration if database is not available (e.g., during testing/migrations)
         }
 
         // Load mail settings from database (if table exists)

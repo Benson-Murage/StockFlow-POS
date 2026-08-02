@@ -12,7 +12,7 @@ class IsSuperAdmin
     {
         $user = $request->user();
 
-        if (! $user || $user->user_role !== 'super-admin') {
+        if (! $user || ! $user->hasRole('super-admin')) {
             abort(403, 'Unauthorized. Super admin access required.');
         }
 

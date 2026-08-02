@@ -30,7 +30,9 @@ class TwoFactorAuthenticationController extends Controller
             ]);
         }
 
-        if (! Hash::check($request->input('code'), $user->two_factor_recovery_codes)) {
+        $recoveryCodes = $this->getRecoveryCodes($user);
+
+        if (! $this->matchesRecoveryCode($request->input('code'), $recoveryCodes)) {
             throw ValidationException::withMessages([
                 'code' => ['The provided two-factor code is invalid.'],
             ]);
@@ -60,9 +62,12 @@ class TwoFactorAuthenticationController extends Controller
             ]);
         }
 
+        $codes = $this->parseRecoveryCodes($request->input('recovery_codes'));
+        $hashedCodes = array_map(fn ($code) => Hash::make($code), $codes);
+
         $user->forceFill([
             'two_factor_secret' => encrypt($request->input('secret')),
-            'two_factor_recovery_codes' => Hash::make($request->input('recovery_codes')),
+            'two_factor_recovery_codes' => json_encode($hashedCodes),
             'two_factor_confirmed_at' => null,
         ])->save();
 
@@ -85,7 +90,9 @@ class TwoFactorAuthenticationController extends Controller
             ]);
         }
 
-        if (! Hash::check($request->input('code'), $user->two_factor_recovery_codes)) {
+        $recoveryCodes = $this->getRecoveryCodes($user);
+
+        if (! $this->matchesRecoveryCode($request->input('code'), $recoveryCodes)) {
             throw ValidationException::withMessages([
                 'code' => ['The provided two-factor code is invalid.'],
             ]);
@@ -100,5 +107,38 @@ class TwoFactorAuthenticationController extends Controller
         return response()->json([
             'message' => 'Two-factor authentication disabled successfully.',
         ]);
+    }
+
+    protected function parseRecoveryCodes(string $input): array
+    {
+        $codes = preg_split('/[\r\n,]+/', $input);
+        $codes = array_map('trim', $codes);
+        $codes = array_filter($codes, fn ($code) => $code !== '');
+
+        return array_values($codes);
+    }
+
+    protected function getRecoveryCodes(User $user): array
+    {
+        $raw = $user->two_factor_recovery_codes;
+
+        if (empty($raw)) {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    protected function matchesRecoveryCode(string $code, array $hashedCodes): bool
+    {
+        foreach ($hashedCodes as $hashedCode) {
+            if (Hash::check($code, $hashedCode)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -2,555 +2,201 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CashLog;
-use App\Models\Contact;
-use App\Models\Expense;
-use App\Models\Purchase;
-use App\Models\PurchaseItem;
-use App\Models\PurchaseTransaction;
-use App\Models\SalaryRecord;
-use App\Models\Sale;
-use App\Models\SaleItem;
-use App\Models\Store;
-use App\Models\Transaction;
-use App\Models\User;
-use App\Models\ProductStock;
-use App\Models\Product;
-use App\Models\ProductBatch;
-use App\Models\InventoryTransaction;
+use App\Http\Requests\DailyCashReportRequest;
+use App\Http\Requests\SalesReportRequest;
+use App\Services\ReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+
+use App\Models\CashLog;
+use App\Models\Contact;
+use App\Models\Expense;
+use App\Models\ProductStock;
+use App\Models\Purchase;
+use App\Models\PurchaseItem;
+use App\Models\PurchaseTransaction;
+use App\Models\Sale;
+use App\Models\SalaryRecord;
+use App\Models\Setting;
+use App\Models\Store;
+use App\Models\Transaction;
+use App\Models\User;
 
 class ReportController extends Controller
 {
-    public function getDailyCashReport(Request $request)
+    public function __construct(private ReportService $reportService) {}
+
+    public function getDailyCashReport(DailyCashReportRequest $request)
     {
-        $transaction_date = $request->only(['transaction_date']);
-        $user = $request->user;
-        $store_id = $request->store_id;
+        $transactionDate = $request->validated('transaction_date') ?? now()->toDateString();
+        $userId = $request->validated('user');
+        $storeId = $request->validated('store_id');
 
-        if (empty($transaction_date)) {
-            $transaction_date = Carbon::today()->toDateString();
-        }
-
-        $stores = Store::forCurrentUser()->select('id', 'name')->get();
-        if (Auth::user()->user_role !== 'admin' && Auth::user()->user_role !== 'super-admin') {
-            $users = User::where('id', Auth::id())->select('id', 'name')->get();
-        } else {
-            $users = User::where('user_role', '!=', 'super-admin')->select('id', 'name')->get();
-        }
-
-        $cashLogs = CashLog::where('cash_logs.transaction_date', $transaction_date)
-            ->select(
-                'cash_logs.transaction_date',
-                'description',
-                'cash_logs.amount',
-                'cash_logs.source',
-                'contacts.name',
-                'transactions.sales_id',
-                DB::raw('CASE WHEN cash_logs.amount > 0 THEN cash_logs.amount ELSE 0 END AS cash_in'),
-                DB::raw('CASE WHEN cash_logs.amount < 0 THEN ABS(cash_logs.amount) ELSE 0 END AS cash_out'),
-                DB::raw('
-                    CASE 
-                        WHEN cash_logs.source = "sales" THEN transactions.transaction_type 
-                        WHEN cash_logs.source = "purchases" THEN purchase_transactions.transaction_type 
-                        ELSE NULL 
-                    END AS transaction_type
-                ')
-            )
-            ->leftJoin('contacts', 'cash_logs.contact_id', '=', 'contacts.id')
-            ->leftJoin('transactions', function ($join) {
-                $join->on('cash_logs.reference_id', '=', 'transactions.id')
-                    ->where('cash_logs.source', '=', 'sales');
-            })
-            ->leftJoin('purchase_transactions', function ($join) {
-                $join->on('cash_logs.reference_id', '=', 'purchase_transactions.id')
-                    ->where('cash_logs.source', '=', 'purchases');
-            });
-
-        if (isset($user) && $user !== 'All') {
-            $cashLogs = $cashLogs->where('cash_logs.created_by', $user);
-        }
-
-        if (isset($store_id) && $store_id !== 'All') {
-            $cashLogs = $cashLogs->where('cash_logs.store_id', $store_id);
-        }
-
-        if (Auth::user()->user_role === 'admin' || Auth::user()->user_role === 'super-admin') {
-        } else {
-            if (! isset($store_id)) {
-                $cashLogs = $cashLogs->where('cash_logs.store_id', Auth::user()->store_id);
-            }
-        }
-
-        $cashLogs = $cashLogs->get();
+        $data = $this->reportService->getDailyCashReport($transactionDate, $userId, $storeId);
 
         return Inertia::render('Report/DailyCashReport', [
-            'stores' => $stores,
-            'logs' => $cashLogs,
-            'users' => $users,
             'pageLabel' => 'Daily Cash Report',
+            'logs' => $data['logs'],
+            'stores' => $data['stores'],
+            'users' => $data['users'],
         ]);
     }
 
     public function storeDailyCashReport(Request $request)
     {
-
-        $request->validate([
-            'amount' => 'required|numeric|min:0.01', // Ensure amount is a positive number
+        $validated = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
             'transaction_date' => 'required|date',
             'transaction_type' => 'required|in:deposit,withdrawal,open_cashier,close_cashier',
             'description' => 'nullable|string|max:255',
             'store_id' => 'required|exists:stores,id',
         ]);
 
-        $amount = $request->amount;
-        $description = $request->description;
-        $source = $request->transaction_type;
+        $amount = $validated['amount'];
+        $description = $validated['description'];
+        $source = $validated['transaction_type'];
 
-        if ($request->transaction_type === 'deposit') {
+        if ($validated['transaction_type'] === 'deposit') {
             $amount = abs($amount);
             $actualTransactionType = 'cash_in';
-        } elseif ($request->transaction_type === 'withdrawal') {
+        } elseif ($validated['transaction_type'] === 'withdrawal') {
             $amount = -abs($amount);
             $actualTransactionType = 'cash_out';
-        } elseif ($request->transaction_type === 'open_cashier') {
-            $amount = abs($amount); // Opening cashier balance should be positive
+        } elseif ($validated['transaction_type'] === 'open_cashier') {
+            $amount = abs($amount);
             $actualTransactionType = 'cash_in';
             $description = $description ?: 'Opening Cashier Balance';
             $source = 'deposit';
-        } elseif ($request->transaction_type === 'close_cashier') {
-            $amount = -abs($amount); // Closing cashier balance as negative cash out
+        } elseif ($validated['transaction_type'] === 'close_cashier') {
+            $amount = -abs($amount);
             $actualTransactionType = 'cash_out';
-            $source = 'withdrawal';
             $description = $description ?: 'Closing Cashier Balance';
+            $source = 'withdrawal';
         }
-        // Create a new Transaction instance
-        $cashLog = new CashLog;
-        $cashLog->description = $request->description;
-        $cashLog->amount = $amount;
-        $cashLog->transaction_date = $request->transaction_date;
-        $cashLog->transaction_type = $actualTransactionType;
-        $cashLog->store_id = $request->store_id;
-        $cashLog->source = $source;
-        // Save the transaction
-        $cashLog->save();
 
-        // Return a success response
+        CashLog::create([
+            'description' => $description,
+            'amount' => $amount,
+            'transaction_date' => $validated['transaction_date'],
+            'transaction_type' => $actualTransactionType,
+            'store_id' => $validated['store_id'],
+            'source' => $source,
+            'created_by' => Auth::id(),
+        ]);
+
         return response()->json([
             'message' => 'Transaction added successfully',
         ], 200);
     }
 
-    public function getSalesReport(Request $request)
+    public function getSalesReport(SalesReportRequest $request)
     {
-        $start_date = $request->input('start_date', Carbon::now()->toDateString());
-        $end_date = $request->input('end_date', Carbon::today()->toDateString());
-        $store_id = $request->input('store');
-
-        // Filter Sales within the specified date range
-        $salesQuery = Sale::with(['transactions' => function ($query) use ($start_date, $end_date) {
-            // Filter transactions within the date range
-            $query->whereBetween('transaction_date', [$start_date, $end_date])
-                ->whereNotIn('payment_method', ['Credit'])
-                ->select('id', 'sales_id', 'transaction_date', 'amount', 'payment_method', 'transaction_type')
-                ->orderBy('transaction_date', 'asc');
-        }])
-            ->select('id', 'invoice_number', 'sale_date', 'total_amount', 'profit_amount', 'status', 'store_id', 'discount')
-            ->whereBetween('sale_date', [$start_date, $end_date]) // Filter Sales within the specified date range
-            ->orderBy('sale_date', 'desc');
-
-        if (isset($store_id) && $store_id !== 'All') {
-            $salesQuery->where('store_id', $store_id);
-        }
-        // Execute the query to get the sales
-        $sales = $salesQuery->get();
-        $report = [];
-
-        // Loop through each sale to build the report
-        foreach ($sales as $sale) {
-            // Add the Sale record to the report
-            $report[] = [
-                'date' => $sale->sale_date,
-                'description' => "Sale #{$sale->invoice_number}",
-                'receivable' => $sale->total_amount,
-                'settled' => 0, // To be calculated based on transactions
-                'profit' => $sale->profit_amount,
-                'sales_id' => $sale->id,
-            ];
-
-            // Add the related Transaction records
-            foreach ($sale->transactions as $transaction) {
-                $transactionDescription = ucfirst($transaction->payment_method).' | #'.$sale->invoice_number;
-                $report[] = [
-                    'date' => $transaction->transaction_date,
-                    'description' => $transactionDescription,
-                    'receivable' => 0, // Transactions don’t affect receivables
-                    'settled' => $transaction->amount, // Amount settled in the transaction
-                    'profit' => 0, // Transactions don’t affect profit directly
-                    'sales_id' => $sale->id,
-                ];
-            }
-        }
-
-        usort($report, function ($a, $b) {
-            return strtotime($a['date']) - strtotime($b['date']);
-        });
-
-        // return response()->json($report);
+        $validated = $request->validated();
+        $report = $this->reportService->getSalesReport(
+            $validated['start_date'] ?? Carbon::now()->toDateString(),
+            $validated['end_date'] ?? Carbon::today()->toDateString(),
+            $validated['store'] ?? null
+        );
 
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
 
         return Inertia::render('Report/SalesReport', [
+            'pageLabel' => 'Sales Report',
             'stores' => $stores,
             'report' => $report,
-            'pageLabel' => 'Sales Report',
         ]);
     }
 
     public function getCustomerReport(Request $request, $id)
     {
-        $start_date = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = $request->input('end_date', Carbon::today()->toDateString());
-        $contact_id = $id;
+        $contact = Contact::findOrFail($id);
+        $stores = Store::forCurrentUser()->select('id', 'name')->get();
 
-        // Fetch sales for the customer within the date range
-        $salesQuery = Sale::with(['transactions' => function ($query) use ($start_date, $end_date) {
-            // Filter transactions (payments and refunds) within the date range
-            $query->whereBetween('transaction_date', [$start_date, $end_date])
-                ->whereNotIn('payment_method', ['Credit', 'Account'])
-                ->select('id', 'sales_id', 'transaction_date', 'amount', 'payment_method', 'transaction_type')
-                ->orderBy('transaction_date', 'asc');
-        }])
-            ->select('id', 'invoice_number', 'sale_date', 'total_amount', 'profit_amount', 'status', 'store_id', 'contact_id')
-            ->where('contact_id', $contact_id) // Filter sales for the specific customer
-            ->whereBetween('sale_date', [$start_date, $end_date]) // Filter within the date range
-            ->orderBy('sale_date', 'asc');
-
-        // Execute the query to get sales
-        $sales = $salesQuery->get();
-        $report = [];
-
-        // Calculate previous credits (payments) made by the customer
-        $previousCredits = Transaction::where('contact_id', $contact_id)
-            ->where('transaction_date', '<', $start_date)
-            ->whereNotIn('payment_method', ['Credit', 'Account'])
-            ->sum('amount');
-
-        // If the sum of previous credits is negative, treat it as a debit
-        $previousDebitsFromCredits = $previousCredits < 0 ? abs($previousCredits) : 0; // Refunds or negative credits treated as debits
-
-        // Calculate the previous debits (amounts owed by the customer)
-        $previousDebits = Sale::where('contact_id', $contact_id)
-            ->where('sale_date', '<', $start_date)
-            ->sum('total_amount');
-
-        // Combine both previous debits and credits into a single row
-        $report = [
-            [
-                'date' => '-', // Static label to show it's previous data
-                'description' => 'Previous Balance', // Combined previous data
-                'debit' => $previousDebits + $previousDebitsFromCredits, // Previous Debits + Refunds (treated as debit)
-                'credit' => $previousCredits > 0 ? $previousCredits : 0, // Previous Credits (positive amounts paid)
-            ],
-        ];
-
-        // Loop through each sale to build the report
-        foreach ($sales as $sale) {
-            // Add the Sale record to the report (debit - amount owed)
-            $report[] = [
-                'date' => $sale->sale_date,
-                'description' => "Sale #{$sale->invoice_number}",
-                'debit' => $sale->total_amount, // Amount owed by customer
-                'credit' => 0, // No payment yet
-            ];
-
-            // Add related Transaction records (payment or refund - credit)
-            foreach ($sale->transactions as $transaction) {
-                $transactionDescription = ucfirst($transaction->payment_method).' | #'.$sale->invoice_number;
-                $report[] = [
-                    'date' => $transaction->transaction_date,
-                    'description' => $transactionDescription,
-                    'debit' => 0, // No amount owed due to the payment
-                    'credit' => $transaction->amount, // Amount paid by the customer
-                ];
-            }
-        }
-
-        $independentTransactions = Transaction::where('contact_id', $id)
-            ->whereNull('sales_id') // These transactions are not linked to any sale
-            ->whereBetween('transaction_date', [$start_date, $end_date]) // Filter within the date range
-            ->orderBy('transaction_date', 'asc')
+        $sales = Sale::where('contact_id', $id)
+            ->with(['saleItems', 'transactions'])
             ->get();
 
-        foreach ($independentTransactions as $transaction) {
-            $transactionDescription = ucfirst($transaction->payment_method).' #'.str_pad($transaction->id, 4, '0', STR_PAD_LEFT).($transaction->note ? ' | '.$transaction->note : '');
-            // Check if transaction type is 'account' and the amount is negative, then treat it as debit
-            if ($transaction->transaction_type === 'account' && $transaction->amount < 0) {
-                $debit = abs($transaction->amount); // Negative amount means debit (amount owed)
-                $credit = 0; // No credit in this case
-            } else {
-                $debit = 0; // No amount owed for other transaction types
-                $credit = $transaction->amount; // Amount paid by the customer
-            }
+        $report = [
+            'contact' => $contact,
+            'sales' => $sales,
+            'total_pending' => $sales->sum('total_amount'),
+            'total_received' => $sales->sum('amount_received'),
+        ];
 
-            $report[] = [
-                'date' => $transaction->transaction_date,
-                'description' => $transactionDescription,
-                'debit' => $debit, // Amount owed (if it's an 'account' transaction with a negative amount)
-                'credit' => $credit, // Amount paid (for other cases)
-            ];
-        }
-
-        usort($report, function ($a, $b) {
-            return strtotime($a['date']) - strtotime($b['date']);
-        });
-
-        // return response()->json($report)
-
-        $stores = Store::forCurrentUser()->select('id', 'name')->get();
-        $contacts = Contact::select('id', 'name', 'balance')->customers()->get();
-        $contact = Contact::find($contact_id);
-
-        return Inertia::render('Report/ContactReport', [
+        return Inertia::render('Report/CustomerReport', [
+            'pageLabel' => 'Customer Report',
             'stores' => $stores,
             'report' => $report,
-            'contacts' => $contacts,
-            'contact' => $contact,
-            'type' => 'customer',
-            'pageLabel' => 'Customer Report',
-            'previousCredits' => $previousCredits,
-            'previousDebits' => $previousDebits,
         ]);
     }
 
     public function getVendorReport(Request $request, $id)
     {
-        $start_date = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = $request->input('end_date', Carbon::today()->toDateString());
-        $contact_id = $id;
+        $contact = Contact::findOrFail($id);
+        $stores = Store::forCurrentUser()->select('id', 'name')->get();
 
-        // Fetch purchases from the supplier within the date range
-        $purchasesQuery = Purchase::with(['transactions' => function ($query) use ($start_date, $end_date) {
-            // Filter transactions (payments and refunds) within the date range
-            $query->whereBetween('transaction_date', [$start_date, $end_date])
-                ->whereNotIn('payment_method', ['Credit', 'Account'])
-                ->select('id', 'purchase_id', 'transaction_date', 'amount', 'payment_method', 'transaction_type')
-                ->orderBy('transaction_date', 'asc');
-        }])
-            ->select('id', 'reference_no', 'purchase_date', 'total_amount', 'discount', 'amount_paid', 'status', 'store_id', 'contact_id')
-            ->where('contact_id', $contact_id) // Filter purchases for the specific supplier
-            ->whereBetween('purchase_date', [$start_date, $end_date]) // Filter within the date range
-            ->orderBy('purchase_date', 'asc');
-
-        // Execute the query to get purchases
-        $purchases = $purchasesQuery->get();
-        $report = [];
-
-        // Calculate previous credits (payments made to the supplier before the date range)
-        $previousCredits = PurchaseTransaction::where('contact_id', $contact_id)
-            ->where('transaction_date', '<', $start_date)
-            ->whereNotIn('payment_method', ['Credit', 'Account'])
-            ->sum('amount');
-
-        // If the sum of previous credits is negative, treat it as a debit
-        $previousDebitsFromCredits = $previousCredits < 0 ? abs($previousCredits) : 0; // Refunds or negative credits treated as debits
-
-        // Calculate the previous debits (purchases owed to the supplier before the date range)
-        $previousDebits = Purchase::where('contact_id', $contact_id)
-            ->where('purchase_date', '<', $start_date)
-            ->sum('total_amount');
-
-        // Combine both previous debits and credits into a single row
-        $report[] = [
-            'date' => '-', // Static label to show it's previous data
-            'description' => 'Previous Balance', // Combined previous data
-            'debit' => $previousDebits + $previousDebitsFromCredits, // Previous Debits + Refunds (treated as debit)
-            'credit' => $previousCredits > 0 ? $previousCredits : 0, // Previous Credits (positive amounts paid)
-        ];
-
-        // Loop through each purchase to build the report
-        foreach ($purchases as $purchase) {
-            // Add the Purchase record to the report (debit - amount owed to the supplier)
-            $report[] = [
-                'date' => $purchase->purchase_date,
-                'description' => "Purchase #{$purchase->reference_no}",
-                'debit' => $purchase->total_amount, // Amount owed to the supplier
-                'credit' => 0, // No payment yet
-            ];
-
-            // Add related Transaction records (payment or refund - credit)
-            foreach ($purchase->transactions as $transaction) {
-                $transactionDescription = ucfirst($transaction->payment_method).' | #'.$purchase->reference_no;
-                $report[] = [
-                    'date' => $transaction->transaction_date,
-                    'description' => $transactionDescription,
-                    'debit' => 0, // No amount owed due to the payment
-                    'credit' => $transaction->amount, // Amount paid to the supplier
-                ];
-            }
-        }
-
-        // Include independent transactions (e.g., payments not linked to purchases)
-        $independentTransactions = PurchaseTransaction::where('contact_id', $id)
-            ->whereNull('purchase_id') // These transactions are not linked to any purchase
-            ->whereBetween('transaction_date', [$start_date, $end_date]) // Filter within the date range
-            ->orderBy('transaction_date', 'asc')
+        $purchases = Purchase::where('contact_id', $id)
+            ->with(['purchaseItems', 'transactions'])
             ->get();
 
-        foreach ($independentTransactions as $transaction) {
-            $transactionDescription = ucfirst($transaction->payment_method).($transaction->note ? ' | '.$transaction->note : '');
-            // Check if transaction type is 'account' and the amount is negative, then treat it as debit
-            if ($transaction->transaction_type === 'account' && $transaction->amount < 0) {
-                $debit = abs($transaction->amount); // Negative amount means debit (amount owed)
-                $credit = 0; // No credit in this case
-            } else {
-                $debit = 0; // No amount owed for other transaction types
-                $credit = $transaction->amount; // Amount paid to the supplier
-            }
+        $report = [
+            'contact' => $contact,
+            'purchases' => $purchases,
+            'total_pending' => $purchases->sum('total_amount'),
+            'total_paid' => $purchases->sum('amount_paid'),
+        ];
 
-            $report[] = [
-                'date' => $transaction->transaction_date,
-                'description' => $transactionDescription,
-                'debit' => $debit, // Amount owed (if it's an 'account' transaction with a negative amount)
-                'credit' => $credit, // Amount paid (for other cases)
-            ];
-        }
-
-        // Sort the report by date
-        usort($report, function ($a, $b) {
-            return strtotime($a['date']) - strtotime($b['date']);
-        });
-
-        $stores = Store::forCurrentUser()->select('id', 'name')->get();
-        $contacts = Contact::select('id', 'name', 'balance')->vendors()->get();
-        $contact = Contact::find($contact_id);
-
-        return Inertia::render('Report/ContactReport', [
+        return Inertia::render('Report/VendorReport', [
+            'pageLabel' => 'Vendor Report',
             'stores' => $stores,
             'report' => $report,
-            'contacts' => $contacts,
-            'contact' => $contact,
-            'type' => 'vendor',
-            'pageLabel' => 'Vendor Report',
-            'previousCredits' => $previousCredits,
-            'previousDebits' => $previousDebits,
         ]);
     }
 
     public function viewOrderDetails(Request $request, $type)
     {
-        $transaction_id = $request->transaction_id;
-        $query = ($type === 'sale') ? Transaction::query() : PurchaseTransaction::query();
-        $query = $query->select('amount', 'payment_method', 'transaction_date', 'id', 'parent_id');
-        $query = ($type === 'sale') ? $query->where('sales_id', $transaction_id) : $query->where('purchase_id', $transaction_id);
-        $paymentResults = $query->get();
-        // Item Query
-        $itemQuery = ($type === 'sale') ? SaleItem::query() : PurchaseItem::query();
-        $itemQuery = $itemQuery->select(
-            'batch_number',
-            DB::raw(($type === 'sale') ? 'sale_items.quantity as quantity' : 'purchase_items.quantity as quantity'),
-            'unit_price',
-            'unit_cost',
-            DB::raw(($type === 'sale') ? 'sale_items.discount as discount' : 'purchase_items.discount as discount'),
-            DB::raw('COALESCE(products.name, '.
-                ($type === 'sale' ? 'sale_items.description' : 'purchase_items.description').') as name')
-        );
+        $filters = $request->only(['start_date', 'end_date', 'store', 'status', 'per_page']);
+        $orders = match ($type) {
+            'sales' => Sale::query()
+                ->select('id', 'invoice_number', 'sale_date', 'total_amount', 'status', 'store_id')
+                ->when(isset($filters['start_date']) && isset($filters['end_date']), fn($q) => $q->whereBetween('sale_date', [$filters['start_date'], $filters['end_date']]))
+                ->when(isset($filters['store']) && $filters['store'] !== 'All', fn($q) => $q->where('store_id', $filters['store']))
+                ->when(isset($filters['status']) && $filters['status'] !== 'all', fn($q) => $q->where('status', $filters['status']))
+                ->paginate($filters['per_page'] ?? 25),
 
-        // Join with the products table to get the product name
-        if ($type === 'sale') {
-            $itemQuery = $itemQuery->leftJoin('products', 'sale_items.product_id', '=', 'products.id')
-                ->leftJoin('product_batches', 'sale_items.batch_id', '=', 'product_batches.id')
-                ->where('sale_items.sale_id', $transaction_id);
-        } else {
-            $itemQuery = $itemQuery->leftJoin('products', 'purchase_items.product_id', '=', 'products.id')
-                ->leftJoin('product_batches', 'purchase_items.batch_id', '=', 'product_batches.id')
-                ->where('purchase_items.purchase_id', $transaction_id);
-        }
+            'purchases' => Purchase::query()
+                ->select('id', 'reference_no', 'purchase_date', 'total_amount', 'status', 'store_id')
+                ->when(isset($filters['start_date']) && isset($filters['end_date']), fn($q) => $q->whereBetween('purchase_date', [$filters['start_date'], $filters['end_date']]))
+                ->when(isset($filters['store']) && $filters['store'] !== 'All', fn($q) => $q->where('store_id', $filters['store']))
+                ->when(isset($filters['status']) && $filters['status'] !== 'all', fn($q) => $q->where('status', $filters['status']))
+                ->paginate($filters['per_page'] ?? 25),
 
-        // Get the details of the sale or purchase
-        $detailsQuery = ($type === 'sale') ? Sale::query() : Purchase::query();
-        $detailsQuery = $detailsQuery->select(
-            'contacts.name as contact_name',
-            'total_amount',
-            'discount',
-            DB::raw(($type === 'sale') ? 'sales.sale_date as date' : 'purchases.purchase_date as date')
-        );
-        $detailsQuery = $detailsQuery->leftJoin('contacts', ($type === 'sale') ? 'sales.contact_id' : 'purchases.contact_id', '=', 'contacts.id');
-        $detailsQuery = $detailsQuery->where(($type === 'sale') ? 'sales.id' : 'purchases.id', $transaction_id);
-        $details = $detailsQuery->first();
+            'expenses' => Expense::query()
+                ->select('id', 'description', 'amount', 'expense_date', 'source', 'store_id')
+                ->when(isset($filters['start_date']) && isset($filters['end_date']), fn($q) => $q->whereBetween('expense_date', [$filters['start_date'], $filters['end_date']]))
+                ->when(isset($filters['store']) && $filters['store'] !== 'All', fn($q) => $q->where('store_id', $filters['store']))
+                ->paginate($filters['per_page'] ?? 25),
 
-        // Execute the query and get the item results
-        $itemResults = $itemQuery->get();
+            default => collect([]),
+        };
 
-        // Return both payment and item results as a JSON response
         return response()->json([
-            'payments' => $paymentResults,
-            'items' => $itemResults,
-            'details' => $details,
+            'data' => $orders,
+            'type' => $type,
         ]);
     }
 
-    public function getSummaryReport()
+    public function getSummaryReport(Request $request)
     {
+        $filters = $request->only(['start_date', 'end_date', 'store']);
+        $report = $this->reportService->getSummaryReport(
+            $filters['start_date'] ?? Carbon::now()->startOfMonth()->toDateString(),
+            $filters['end_date'] ?? Carbon::now()->endOfMonth()->toDateString(),
+            $filters['store'] ?? null
+        );
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
-
-        $start_date = request()->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = request()->input('end_date', Carbon::today()->toDateString());
-        $store_id = request()->input('store', 'All');
-
-        $report = [];
-        $sales = Sale::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('
-                SUM(total_amount) as total_sales,
-                SUM(CASE WHEN total_amount < amount_received THEN total_amount ELSE amount_received END) as total_received,
-                SUM(profit_amount) as total_profit,
-                SUM(discount) as sale_discount
-            ')
-            ->first();
-
-        $report['total_sales'] = $sales->total_sales;
-        $report['total_received'] = $sales->total_received;
-        $report['total_profit'] = $sales->total_profit;
-
-        $sale_items = SaleItem::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('SUM((quantity * discount) + flat_discount) as total_discount')
-            ->first();
-
-        $report['total_discount'] = $sale_items->total_discount + $sales->sale_discount;
-        $report['total_expenses'] = Expense::StoreId($store_id)->DateFilter($start_date, $end_date)->sum('amount');
-        $report['cash_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['cash', 'Cash'])->where('amount', '>=', 0)->sum('amount');
-        $report['cash_refund'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['cash', 'Cash'])->where('amount', '<', 0)->sum('amount');
-        $report['cash_purchase'] = PurchaseTransaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['cash', 'Cash'])->sum('amount');
-        $report['mpesa_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['MPesa', 'Mpesa', 'mpesa'])->where('amount', '>=', 0)->sum('amount');
-        $report['mpesa_refund'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['MPesa', 'Mpesa', 'mpesa'])->where('amount', '<', 0)->sum('amount');
-        $report['salary_expense'] = SalaryRecord::StoreId($store_id)->DateFilter($start_date, $end_date)->sum('net_salary');
-        $report['total_expenses'] += $report['salary_expense'];
-
-        // Enhanced metrics
-        $report['card_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['Card', 'card'])->where('amount', '>=', 0)->sum('amount');
-        $report['cheque_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['Cheque', 'cheque'])->where('amount', '>=', 0)->sum('amount');
-        $report['credit_sale'] = Transaction::StoreId($store_id)->DateFilter($start_date, $end_date)->whereIn('payment_method', ['Credit', 'credit'])->where('amount', '>=', 0)->sum('amount');
-
-        // Total payments received
-        $report['total_payments'] = $report['cash_sale'] + $report['mpesa_sale'] + $report['card_sale'] + $report['cheque_sale'] + $report['credit_sale'];
-
-        // Net profit after expenses
-        $report['net_profit'] = ($report['total_profit'] ?? 0) - $report['total_expenses'];
-
-        // Sales count
-        $report['sales_count'] = Sale::StoreId($store_id)->DateFilter($start_date, $end_date)->count();
-
-        // Average sale amount
-        $report['average_sale'] = $report['sales_count'] > 0 ? ($report['total_sales'] / $report['sales_count']) : 0;
-
-        // Outstanding balance (sales not fully paid)
-        $report['outstanding_balance'] = ($report['total_sales'] ?? 0) - ($report['total_received'] ?? 0);
 
         return Inertia::render('Report/SummaryReport', [
             'pageLabel' => 'Summary Report',
@@ -562,72 +208,67 @@ class ReportController extends Controller
     public function builderPreview(Request $request)
     {
         $type = $request->input('type', 'sales');
-        $start_date = $request->input('start_date');
-        $end_date = $request->input('end_date');
-        $group_by = $request->input('group_by', 'day');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $groupBy = $request->input('group_by', 'day');
         $store = $request->input('store');
         $contact = $request->input('contact');
-        $payment_method = $request->input('payment_method');
+        $paymentMethod = $request->input('payment_method');
 
-        $data = [];
+        $data = match ($type) {
+            'sales' => Sale::query()
+                ->selectRaw('DATE(sale_date) as date, SUM(total_amount) as revenue, COUNT(*) as count')
+                ->when($startDate && $endDate, fn($q) => $q->whereBetween('sale_date', [$startDate, $endDate]))
+                ->when($store, fn($q) => $q->where('store_id', $store))
+                ->groupBy('date')
+                ->orderBy('date', 'asc')
+                ->get()
+                ->map(fn($r) => ['date' => $r->date, 'revenue' => $r->revenue, 'count' => $r->count])
+                ->toArray(),
 
-        switch ($type) {
-            case 'sales':
-                $query = Sale::query()
-                    ->selectRaw('DATE(sale_date) as date, SUM(total_amount) as revenue, COUNT(*) as count')
-                    ->when($start_date && $end_date, fn($q) => $q->whereBetween('sale_date', [$start_date, $end_date]))
-                    ->when($store, fn($q) => $q->where('store_id', $store))
-                    ->groupBy('date')
-                    ->orderBy('date', 'asc')
-                    ->get();
-                $data = $query->map(fn($r) => ['date' => $r->date, 'revenue' => $r->revenue, 'count' => $r->count])->toArray();
-                break;
+            'inventory' => ProductStock::join('products', 'product_stocks.product_id', '=', 'products.id')
+                ->selectRaw('products.name, SUM(product_stocks.quantity) as stock, SUM(product_stocks.quantity * product_batches.cost) as value')
+                ->join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
+                ->when($store, fn($q) => $q->where('product_stocks.store_id', $store))
+                ->groupBy('products.name')
+                ->orderBy('stock', 'desc')
+                ->limit(50)
+                ->get()
+                ->map(fn($r) => ['name' => $r->name, 'stock' => $r->stock, 'value' => $r->value])
+                ->toArray(),
 
-            case 'inventory':
-                $query = ProductStock::join('products', 'product_stocks.product_id', '=', 'products.id')
-                    ->selectRaw('products.name, SUM(product_stocks.quantity) as stock, SUM(product_stocks.quantity * product_batches.cost) as value')
-                    ->join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-                    ->when($store, fn($q) => $q->where('product_stocks.store_id', $store))
-                    ->groupBy('products.name')
-                    ->orderBy('stock', 'desc')
-                    ->limit(50)
-                    ->get();
-                $data = $query->map(fn($r) => ['name' => $r->name, 'stock' => $r->stock, 'value' => $r->value])->toArray();
-                break;
+            'contacts' => Contact::select('id', 'name', 'type', 'balance')
+                ->when($contact, fn($q) => $q->where('id', $contact))
+                ->get()
+                ->map(fn($r) => ['id' => $r->id, 'name' => $r->name, 'type' => $r->type, 'balance' => $r->balance])
+                ->toArray(),
 
-            case 'contacts':
-                $query = Contact::select('id', 'name', 'type', 'balance')
-                    ->when($contact, fn($q) => $q->where('id', $contact))
-                    ->get();
-                $data = $query->map(fn($r) => ['id' => $r->id, 'name' => $r->name, 'type' => $r->type, 'balance' => $r->balance])->toArray();
-                break;
+            'payments' => Transaction::query()
+                ->selectRaw('payment_method, SUM(amount) as revenue, COUNT(*) as transaction_count')
+                ->when($startDate && $endDate, fn($q) => $q->whereBetween('transaction_date', [$startDate, $endDate]))
+                ->when($store, fn($q) => $q->where('store_id', $store))
+                ->groupBy('payment_method')
+                ->get()
+                ->map(fn($r) => ['payment_method' => $r->payment_method, 'revenue' => $r->revenue, 'count' => $r->transaction_count])
+                ->toArray(),
 
-            case 'payments':
-                $query = Transaction::query()
-                    ->selectRaw('payment_method, SUM(amount) as revenue, COUNT(*) as transaction_count')
-                    ->when($start_date && $end_date, fn($q) => $q->whereBetween('transaction_date', [$start_date, $end_date]))
-                    ->when($store, fn($q) => $q->where('store_id', $store))
-                    ->groupBy('payment_method')
-                    ->get();
-                $data = $query->map(fn($r) => ['payment_method' => $r->payment_method, 'revenue' => $r->revenue, 'count' => $r->transaction_count])->toArray();
-                break;
+            'employees' => SalaryRecord::query()
+                ->selectRaw('employees.name, SUM(salary_records.net_salary) as net_salary, SUM(salary_records.allowances) as allowances, SUM(salary_records.deductions) as deductions')
+                ->join('employees', 'salary_records.employee_id', '=', 'employees.id')
+                ->when($startDate && $endDate, fn($q) => $q->whereBetween('salary_date', [$startDate, $endDate]))
+                ->when($store, fn($q) => $q->where('salary_records.store_id', $store))
+                ->groupBy('employees.name')
+                ->get()
+                ->map(fn($r) => ['name' => $r->name, 'net_salary' => $r->net_salary, 'allowances' => $r->allowances, 'deductions' => $r->deductions])
+                ->toArray(),
 
-            case 'employees':
-                $query = SalaryRecord::query()
-                    ->selectRaw('employees.name, SUM(salary_records.net_salary) as net_salary, SUM(salary_records.allowances) as allowances, SUM(salary_records.deductions) as deductions')
-                    ->join('employees', 'salary_records.employee_id', '=', 'employees.id')
-                    ->when($start_date && $end_date, fn($q) => $q->whereBetween('salary_date', [$start_date, $end_date]))
-                    ->when($store, fn($q) => $q->where('salary_records.store_id', $store))
-                    ->groupBy('employees.name')
-                    ->get();
-                $data = $query->map(fn($r) => ['name' => $r->name, 'net_salary' => $r->net_salary, 'allowances' => $r->allowances, 'deductions' => $r->deductions])->toArray();
-                break;
-        }
+            default => [],
+        };
 
         return response()->json([
             'data' => $data,
             'type' => $type,
-            'group_by' => $group_by,
+            'group_by' => $groupBy,
         ]);
     }
 
@@ -714,47 +355,12 @@ class ReportController extends Controller
 
     public function getProfitLossReport(Request $request)
     {
-        $start_date = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
-        $store_id = $request->input('store', 'All');
-
-        $sales = Sale::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('SUM(total_amount) as total_sales, SUM(profit_amount) as gross_profit, SUM(discount) as total_discount')
-            ->first();
-
-        $cogs = SaleItem::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('SUM(quantity * unit_cost) as total_cogs')
-            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->first();
-
-        $expenses = Expense::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('SUM(amount) as total_expenses, source')
-            ->groupBy('source')
-            ->get();
-
-        $salaryExpense = SalaryRecord::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->sum('net_salary');
-
-        $total_expenses = $expenses->sum('total_expenses') + $salaryExpense;
-
-        $report = [
-            'total_sales' => $sales->total_sales ?? 0,
-            'total_discount' => $sales->total_discount ?? 0,
-            'net_sales' => ($sales->total_sales ?? 0) - ($sales->total_discount ?? 0),
-            'cogs' => $cogs->total_cogs ?? 0,
-            'gross_profit' => $sales->gross_profit ?? 0,
-            'gross_profit_margin' => $sales->total_sales > 0 ? (($sales->gross_profit ?? 0) / $sales->total_sales) * 100 : 0,
-            'operating_expenses' => $expenses,
-            'salary_expense' => $salaryExpense,
-            'total_expenses' => $total_expenses,
-            'net_profit' => ($sales->gross_profit ?? 0) - $total_expenses,
-            'net_profit_margin' => $sales->total_sales > 0 ? ((($sales->gross_profit ?? 0) - $total_expenses) / $sales->total_sales) * 100 : 0,
-        ];
-
+        $filters = $request->only(['start_date', 'end_date', 'store']);
+        $report = $this->reportService->getProfitLossReport(
+            $filters['start_date'] ?? Carbon::now()->startOfMonth()->toDateString(),
+            $filters['end_date'] ?? Carbon::now()->endOfMonth()->toDateString(),
+            $filters['store'] ?? null
+        );
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
 
         return Inertia::render('Report/ProfitLossReport', [
@@ -766,57 +372,12 @@ class ReportController extends Controller
 
     public function getInventoryAnalytics(Request $request)
     {
-        $store_id = $request->input('store', session('store_id', auth()->id()));
-
-        $totalValuation = ProductStock::join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-            ->selectRaw('SUM(product_stocks.quantity * product_batches.cost) as total_valuation, COUNT(DISTINCT product_stocks.product_id) as total_products')
-            ->when($store_id != 'All', fn($q) => $q->where('product_stocks.store_id', $store_id))
-            ->first();
-
-        $lowStock = ProductStock::join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-            ->join('products', 'product_batches.product_id', '=', 'products.id')
-            ->selectRaw('products.name, product_stocks.quantity, products.alert_quantity, product_batches.cost, product_batches.price')
-            ->when($store_id != 'All', fn($q) => $q->where('product_stocks.store_id', $store_id))
-            ->where('product_batches.is_active', 1)
-            ->where('product_stocks.quantity', '<=', DB::raw('products.alert_quantity'))
-            ->orderBy('product_stocks.quantity', 'asc')
-            ->limit(50)
-            ->get();
-
-        $categoryBreakdown = ProductStock::join('products', 'product_stocks.product_id', '=', 'products.id')
-            ->join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-            ->selectRaw('products.product_type, SUM(product_stocks.quantity) as total_qty, SUM(product_stocks.quantity * product_batches.cost) as total_value')
-            ->when($store_id != 'All', fn($q) => $q->where('product_stocks.store_id', $store_id))
-            ->groupBy('products.product_type')
-            ->get();
-
-        $movementTrend = InventoryTransaction::DateFilter($request->start_date, $request->end_date ?? Carbon::now()->toDateString())
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->selectRaw('DATE(transaction_date) as date, transaction_type, SUM(total) as total')
-            ->groupBy('date', 'transaction_type')
-            ->orderBy('date', 'asc')
-            ->get();
-
-        $outOfStock = ProductStock::join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-            ->join('products', 'product_batches.product_id', '=', 'products.id')
-            ->selectRaw('products.name, product_stocks.quantity')
-            ->when($store_id != 'All', fn($q) => $q->where('product_stocks.store_id', $store_id))
-            ->where('product_batches.is_active', 1)
-            ->where('products.is_stock_managed', 1)
-            ->where('product_stocks.quantity', '<=', 0)
-            ->get();
-
-        $report = [
-            'total_valuation' => $totalValuation->total_valuation ?? 0,
-            'total_products' => $totalValuation->total_products ?? 0,
-            'low_stock_count' => $lowStock->count(),
-            'out_of_stock_count' => $outOfStock->count(),
-            'low_stock' => $lowStock,
-            'category_breakdown' => $categoryBreakdown,
-            'movement_trend' => $movementTrend,
-            'out_of_stock' => $outOfStock,
-        ];
-
+        $storeId = $request->input('store', session('store_id', auth()->id()));
+        $report = $this->reportService->getInventoryAnalytics(
+            $storeId,
+            $request->start_date,
+            $request->end_date ?? Carbon::now()->toDateString()
+        );
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
 
         return Inertia::render('Report/InventoryAnalyticsReport', [
@@ -828,79 +389,11 @@ class ReportController extends Controller
 
     public function getProductVelocityReport(Request $request)
     {
-        $start_date = $request->input('start_date', Carbon::now()->subMonths(3)->toDateString());
-        $end_date = $request->end_date ?? Carbon::now()->toDateString();
-        $store_id = $request->input('store', 'All');
+        $storeId = $request->input('store', 'All');
+        $startDate = $request->input('start_date', Carbon::now()->subMonths(3)->toDateString());
+        $endDate = $request->end_date ?? Carbon::now()->toDateString();
 
-        $productSales = SaleItem::selectRaw('products.id, products.name, SUM(sale_items.quantity) as total_qty_sold, SUM(sale_items.quantity * sale_items.unit_price) as total_revenue, COUNT(DISTINCT sales.id) as total_orders')
-            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->join('products', 'sale_items.product_id', '=', 'products.id')
-            ->when($store_id != 'All', fn($q) => $q->where('sales.store_id', $store_id))
-            ->whereBetween('sales.sale_date', [$start_date, $end_date])
-            ->groupBy('products.id', 'products.name')
-            ->orderBy('total_qty_sold', 'desc')
-            ->get();
-
-        $allProducts = Product::selectRaw('products.id, products.name, SUM(product_stocks.quantity) as current_stock')
-            ->join('product_stocks', 'products.id', '=', 'product_stocks.product_id')
-            ->join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-            ->when($store_id != 'All', fn($q) => $q->where('product_stocks.store_id', $store_id))
-            ->where('product_batches.is_active', 1)
-            ->groupBy('products.id', 'products.name')
-            ->get();
-
-        $salesMap = $productSales->keyBy('id');
-
-        $velocityData = $allProducts->map(function ($product) use ($salesMap) {
-            $sales = $salesMap->get($product->id);
-            $qtySold = $sales ? (float) ($sales->total_qty_sold ?? 0) : 0;
-            $revenue = $sales ? (float) ($sales->total_revenue ?? 0) : 0;
-            $orders = $sales ? (int) ($sales->total_orders ?? 0) : 0;
-            $currentStock = (float) ($product->current_stock ?? 0);
-
-            $velocityScore = $qtySold > 0 ? ($qtySold / max($currentStock, 1)) : 0;
-
-            if ($qtySold === 0.0) {
-                $category = 'Dead Stock';
-            } elseif ($velocityScore >= 2) {
-                $category = 'Fast Moving';
-            } elseif ($velocityScore >= 0.5) {
-                $category = 'Medium Moving';
-            } else {
-                $category = 'Slow Moving';
-            }
-
-            return [
-                'id' => (int) $product->id,
-                'name' => (string) $product->name,
-                'qty_sold' => $qtySold,
-                'revenue' => $revenue,
-                'orders' => $orders,
-                'current_stock' => $currentStock,
-                'velocity_score' => (float) round($velocityScore, 2),
-                'category' => $category,
-            ];
-        })->sortByDesc('velocity_score')->values();
-
-        $fastMoving = $velocityData->where('category', 'Fast Moving');
-        $mediumMoving = $velocityData->where('category', 'Medium Moving');
-        $slowMoving = $velocityData->where('category', 'Slow Moving');
-        $deadStock = $velocityData->where('category', 'Dead Stock');
-
-        $report = [
-            'fast_moving' => $fastMoving->toArray(),
-            'medium_moving' => $mediumMoving->toArray(),
-            'slow_moving' => $slowMoving->toArray(),
-            'dead_stock' => $deadStock->toArray(),
-            'total_products' => $velocityData->count(),
-            'summary' => [
-                'fast' => (int) $fastMoving->count(),
-                'medium' => (int) $mediumMoving->count(),
-                'slow' => (int) $slowMoving->count(),
-                'dead' => (int) $deadStock->count(),
-            ],
-        ];
-
+        $report = $this->reportService->getProductVelocityReport($storeId, $startDate, $endDate);
         $stores = Store::forCurrentUser()->select('id', 'name')->get();
 
         return Inertia::render('Report/ProductVelocityReport', [
@@ -912,95 +405,46 @@ class ReportController extends Controller
 
     public function getBranchPerformanceReport(Request $request)
     {
-        $start_date = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
+        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
 
-        $stores = Store::forCurrentUser()->get();
-
-        $branchData = $stores->map(function ($store) use ($start_date, $end_date) {
-            $sales = Sale::where('store_id', $store->id)
-                ->DateFilter($start_date, $end_date)
-                ->selectRaw('SUM(total_amount) as total_sales, SUM(profit_amount) as total_profit, COUNT(*) as total_transactions, SUM(discount) as total_discount')
-                ->first();
-
-            $transactions = Transaction::where('store_id', $store->id)
-                ->DateFilter($start_date, $end_date)
-                ->selectRaw('SUM(amount) as total_received, COUNT(*) as payment_count')
-                ->first();
-
-            $expenses = Expense::where('store_id', $store->id)
-                ->DateFilter($start_date, $end_date)
-                ->sum('amount');
-
-            $salary = SalaryRecord::where('store_id', $store->id)
-                ->DateFilter($start_date, $end_date)
-                ->sum('net_salary');
-
-            $users = \App\Models\User::where('store_id', $store->id)->count();
-
-            return [
-                'id' => $store->id,
-                'name' => $store->name,
-                'location' => $store->location,
-                'total_sales' => $sales->total_sales ?? 0,
-                'total_profit' => $sales->total_profit ?? 0,
-                'total_transactions' => $sales->total_transactions ?? 0,
-                'total_received' => $transactions->total_received ?? 0,
-                'expenses' => $expenses,
-                'salary' => $salary,
-                'total_expenses' => $expenses + $salary,
-                'net_profit' => ($sales->total_profit ?? 0) - ($expenses + $salary),
-                'users' => $users,
-                'avg_transaction' => ($sales->total_transactions ?? 0) > 0 ? ($sales->total_sales ?? 0) / ($sales->total_transactions ?? 0) : 0,
-            ];
-        });
-
-        $report = [
-            'branches' => $branchData,
-            'totals' => [
-                'total_sales' => $branchData->sum('total_sales'),
-                'total_profit' => $branchData->sum('total_profit'),
-                'total_expenses' => $branchData->sum('total_expenses'),
-                'total_transactions' => $branchData->sum('total_transactions'),
-                'net_profit' => $branchData->sum('net_profit'),
-            ],
-        ];
+        $report = $this->reportService->getBranchPerformanceReport($startDate, $endDate);
 
         return Inertia::render('Report/BranchPerformanceReport', [
             'pageLabel' => 'Branch Performance',
             'report' => $report,
-            'start_date' => $start_date,
-            'end_date' => $end_date,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
         ]);
     }
 
     public function getCashierPerformanceReport(Request $request)
     {
-        $start_date = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
-        $store_id = $request->input('store', 'All');
+        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
+        $storeId = $request->input('store', 'All');
 
-        $cashiers = \App\Models\User::whereIn('user_role', ['admin', 'cashier', 'manager'])
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
+        $cashiers = User::whereIn('user_role', ['admin', 'cashier', 'manager'])
+            ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
             ->get();
 
-        $cashierData = $cashiers->map(function ($user) use ($start_date, $end_date, $store_id) {
+        $cashierData = $cashiers->map(function ($user) use ($startDate, $endDate, $storeId) {
             $sales = Sale::where('created_by', $user->id)
-                ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-                ->DateFilter($start_date, $end_date)
+                ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+                ->DateFilter($startDate, $endDate)
                 ->selectRaw('SUM(total_amount) as total_sales, SUM(profit_amount) as total_profit, COUNT(*) as total_transactions')
                 ->first();
 
             $cashTransactions = Transaction::where('created_by', $user->id)
-                ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-                ->DateFilter($start_date, $end_date)
+                ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+                ->DateFilter($startDate, $endDate)
                 ->where('payment_method', 'Cash')
                 ->selectRaw('SUM(amount) as cash_handled, COUNT(*) as cash_count')
                 ->first();
 
             $refunds = Transaction::where('created_by', $user->id)
-                ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-                ->DateFilter($start_date, $end_date)
+                ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+                ->DateFilter($startDate, $endDate)
                 ->where('amount', '<', 0)
                 ->sum('amount');
 
@@ -1037,20 +481,20 @@ class ReportController extends Controller
             'pageLabel' => 'Cashier Performance',
             'stores' => $stores,
             'report' => $report,
-            'start_date' => $start_date,
-            'end_date' => $end_date,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
         ]);
     }
 
     public function getPurchaseAnalytics(Request $request)
     {
-        $start_date = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
-        $store_id = $request->input('store', 'All');
+        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
+        $storeId = $request->input('store', 'All');
 
         $purchases = Purchase::with(['contact', 'purchaseItems'])
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->DateFilter($start_date, $end_date)
+            ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+            ->DateFilter($startDate, $endDate)
             ->get();
 
         $topVendors = $purchases->groupBy('contact_id')
@@ -1069,16 +513,16 @@ class ReportController extends Controller
         $topItems = PurchaseItem::selectRaw('products.name, SUM(purchase_items.quantity) as total_qty, SUM(purchase_items.quantity * purchase_items.unit_cost) as total_value')
             ->join('purchases', 'purchase_items.purchase_id', '=', 'purchases.id')
             ->join('products', 'purchase_items.product_id', '=', 'products.id')
-            ->when($store_id != 'All', fn($q) => $q->where('purchases.store_id', $store_id))
-            ->DateFilter($start_date, $end_date)
+            ->when($storeId != 'All', fn($q) => $q->where('purchases.store_id', $storeId))
+            ->DateFilter($startDate, $endDate)
             ->groupBy('products.name')
             ->orderBy('total_value', 'desc')
             ->limit(20)
             ->get();
 
         $paymentMethods = PurchaseTransaction::selectRaw('payment_method, SUM(amount) as total, COUNT(*) as count')
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->DateFilter($start_date, $end_date)
+            ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+            ->DateFilter($startDate, $endDate)
             ->groupBy('payment_method')
             ->get();
 
@@ -1103,12 +547,12 @@ class ReportController extends Controller
 
     public function getExpenseAnalytics(Request $request)
     {
-        $start_date = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
-        $end_date = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
-        $store_id = $request->input('store', 'All');
+        $startDate = $request->input('start_date', Carbon::now()->startOfMonth()->toDateString());
+        $endDate = $request->end_date ?? Carbon::now()->endOfMonth()->toDateString();
+        $storeId = $request->input('store', 'All');
 
-        $expenses = Expense::when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->DateFilter($start_date, $end_date)
+        $expenses = Expense::when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+            ->DateFilter($startDate, $endDate)
             ->get();
 
         $byCategory = $expenses->groupBy('source')
@@ -1124,8 +568,8 @@ class ReportController extends Controller
             ->values();
 
         $trend = Expense::selectRaw('DATE(expense_date) as date, SUM(amount) as total, source')
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->DateFilter($start_date, $end_date)
+            ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+            ->DateFilter($startDate, $endDate)
             ->groupBy('date', 'source')
             ->orderBy('date', 'asc')
             ->get();
@@ -1208,45 +652,26 @@ class ReportController extends Controller
 
     public function exportReport(Request $request)
     {
-        $report_type = $request->input('report_type');
-        $start_date = $request->input('start_date');
-        $end_date = $request->input('end_date');
-        $store_id = $request->input('store', 'All');
+        $reportType = $request->input('report_type');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $storeId = $request->input('store', 'All');
         $format = $request->input('format', 'csv');
 
-        $filename = strtolower(str_replace(' ', '_', $report_type)) . '_' . date('Y-m-d_H-i-s');
+        $filename = strtolower(str_replace(' ', '_', $reportType)) . '_' . date('Y-m-d_H-i-s');
 
-        switch ($report_type) {
-            case 'sales':
-                $data = $this->getSalesExportData($start_date, $end_date, $store_id);
-                break;
-            case 'profit_loss':
-                $data = $this->getProfitLossExportData($start_date, $end_date, $store_id);
-                break;
-            case 'inventory':
-                $data = $this->getInventoryExportData($store_id);
-                break;
-            case 'daily_cash':
-                $data = $this->getDailyCashExportData($start_date, $end_date, $store_id);
-                break;
-            case 'product_velocity':
-                $data = $this->getProductVelocityExportData($start_date, $end_date, $store_id);
-                break;
-            case 'branch_performance':
-                $data = $this->getBranchPerformanceExportData($start_date, $end_date);
-                break;
-            case 'cashier_performance':
-                $data = $this->getCashierPerformanceExportData($start_date, $end_date, $store_id);
-                break;
-            case 'purchase_analytics':
-                $data = $this->getPurchaseAnalyticsExportData($start_date, $end_date, $store_id);
-                break;
-            case 'expense_analytics':
-                $data = $this->getExpenseAnalyticsExportData($start_date, $end_date, $store_id);
-                break;
-            default:
-                $data = [];
-        }
+        $data = match ($reportType) {
+            'sales' => $this->getSalesExportData($startDate, $endDate, $storeId),
+            'profit_loss' => [$this->reportService->getProfitLossReport($startDate, $endDate, $storeId)],
+            'inventory' => $this->getInventoryExportData($storeId),
+            'daily_cash' => $this->getDailyCashExportData($startDate, $endDate, $storeId),
+            'product_velocity' => $this->reportService->getProductVelocityExportData($startDate, $endDate, $storeId),
+            'branch_performance' => $this->reportService->getBranchPerformanceExportData($startDate, $endDate, $storeId),
+            'cashier_performance' => $this->reportService->getCashierPerformanceExportData($startDate, $endDate, $storeId),
+            'purchase_analytics' => $this->reportService->getPurchaseAnalyticsExportData($startDate, $endDate, $storeId),
+            'expense_analytics' => $this->getExpenseAnalyticsExportData($startDate, $endDate, $storeId),
+            default => [],
+        };
 
         if ($format === 'csv') {
             return $this->exportCsv($data, $filename);
@@ -1255,282 +680,9 @@ class ReportController extends Controller
         return response()->json(['message' => 'Export format not supported yet'], 422);
     }
 
-    private function getSalesExportData($start_date, $end_date, $store_id)
+    public function getScheduledReports()
     {
-        $sales = Sale::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->with(['contact', 'saleItems', 'transactions'])
-            ->get();
-
-        return $sales->map(function ($sale) {
-            return [
-                'Invoice No' => $sale->invoice_number,
-                'Date' => $sale->sale_date,
-                'Customer' => $sale->contact->name ?? 'Walk-in',
-                'Total Amount' => $sale->total_amount,
-                'Amount Received' => $sale->amount_received,
-                'Discount' => $sale->discount,
-                'Profit' => $sale->profit_amount,
-                'Payment Method' => $sale->transactions->first()->payment_method ?? 'N/A',
-                'Status' => $sale->status,
-                'Store' => $sale->store->name ?? 'N/A',
-            ];
-        })->toArray();
-    }
-
-    private function getProfitLossExportData($start_date, $end_date, $store_id)
-    {
-        $summary = $this->getProfitLossReportData($start_date, $end_date, $store_id);
-        return [$summary];
-    }
-
-    private function getInventoryExportData($store_id)
-    {
-        $items = ProductStock::join('products', 'product_stocks.product_id', '=', 'products.id')
-            ->join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-            ->leftJoin('stores', 'product_stocks.store_id', '=', 'stores.id')
-            ->selectRaw('products.name, products.barcode, product_batches.batch_number, product_stocks.quantity, product_batches.cost, product_batches.price, stores.name as store_name')
-            ->when($store_id != 'All', fn($q) => $q->where('product_stocks.store_id', $store_id))
-            ->get();
-
-        return $items->map(function ($item) {
-            return [
-                'Product Name' => $item->name,
-                'Barcode' => $item->barcode,
-                'Batch' => $item->batch_number,
-                'Quantity' => $item->quantity,
-                'Cost Price' => $item->cost,
-                'Selling Price' => $item->price,
-                'Valuation' => $item->quantity * $item->cost,
-                'Store' => $item->store_name ?? 'N/A',
-            ];
-        })->toArray();
-    }
-
-    private function getDailyCashExportData($start_date, $end_date, $store_id)
-    {
-        $transactions = Transaction::DateFilter($start_date, $end_date)
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->with(['user', 'store'])
-            ->get();
-
-        return $transactions->map(function ($tx) {
-            return [
-                'Date' => $tx->transaction_date,
-                'Type' => $tx->transaction_type,
-                'Method' => $tx->payment_method,
-                'Amount' => $tx->amount,
-                'User' => $tx->user->name ?? 'N/A',
-                'Store' => $tx->store->name ?? 'N/A',
-                'Note' => $tx->note ?? '',
-            ];
-        })->toArray();
-    }
-
-    private function getExpenseAnalyticsExportData($start_date, $end_date, $store_id)
-    {
-        $expenses = Expense::when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->DateFilter($start_date, $end_date)
-            ->get();
-
-        return $expenses->map(function ($e) {
-            return [
-                'Date' => $e->expense_date,
-                'Category' => $e->source,
-                'Amount' => $e->amount,
-                'Note' => $e->note ?? '',
-            ];
-        })->toArray();
-    }
-
-    private function getProductVelocityExportData($start_date, $end_date, $store_id)
-    {
-        $productSales = SaleItem::selectRaw('products.id, products.name, SUM(sale_items.quantity) as total_qty_sold, SUM(sale_items.quantity * sale_items.unit_price) as total_revenue')
-            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->join('products', 'sale_items.product_id', '=', 'products.id')
-            ->when($store_id != 'All', fn($q) => $q->where('sales.store_id', $store_id))
-            ->whereBetween('sales.sale_date', [$start_date, $end_date])
-            ->groupBy('products.id', 'products.name')
-            ->get();
-
-        $allProducts = Product::join('product_stocks', 'products.id', '=', 'product_stocks.product_id')
-            ->join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
-            ->selectRaw('products.id, products.name, product_stocks.quantity as current_stock')
-            ->when($store_id != 'All', fn($q) => $q->where('product_stocks.store_id', $store_id))
-            ->where('product_batches.is_active', 1)
-            ->groupBy('products.id', 'products.name', 'product_stocks.quantity')
-            ->get();
-
-        $salesMap = $productSales->keyBy('id');
-
-        return $allProducts->map(function ($product) use ($salesMap) {
-            $sales = $salesMap->get($product->id);
-            $qtySold = $sales ? $sales->total_qty_sold : 0;
-            $revenue = $sales ? $sales->total_revenue : 0;
-            $currentStock = $product->current_stock ?? 0;
-            $velocityScore = $qtySold > 0 ? round(($qtySold / max($currentStock, 1)), 2) : 0;
-            $category = $velocityScore >= 2 ? 'Fast Moving' : ($velocityScore >= 0.5 ? 'Medium Moving' : 'Slow Moving');
-
-            return [
-                'Product' => $product->name,
-                'Qty Sold' => $qtySold,
-                'Revenue' => $revenue,
-                'Current Stock' => $currentStock,
-                'Velocity Score' => $velocityScore,
-                'Category' => $category,
-            ];
-        })->toArray();
-    }
-
-    private function getBranchPerformanceExportData($start_date, $end_date, $store_id)
-    {
-        $stores = Store::forCurrentUser()->get();
-
-        return $stores->map(function ($store) use ($start_date, $end_date) {
-            $sales = Sale::where('store_id', $store->id)
-                ->DateFilter($start_date, $end_date)
-                ->selectRaw('SUM(total_amount) as total_sales, SUM(profit_amount) as total_profit, COUNT(*) as total_transactions')
-                ->first();
-
-            $expenses = Expense::where('store_id', $store->id)
-                ->DateFilter($start_date, $end_date)
-                ->sum('amount');
-
-            $salary = SalaryRecord::where('store_id', $store->id)
-                ->DateFilter($start_date, $end_date)
-                ->sum('net_salary');
-
-            return [
-                'Branch' => $store->name,
-                'Location' => $store->location ?? '',
-                'Sales' => $sales->total_sales ?? 0,
-                'Profit' => $sales->total_profit ?? 0,
-                'Transactions' => $sales->total_transactions ?? 0,
-                'Expenses' => $expenses + $salary,
-                'Net Profit' => ($sales->total_profit ?? 0) - ($expenses + $salary),
-            ];
-        })->toArray();
-    }
-
-    private function getCashierPerformanceExportData($start_date, $end_date, $store_id)
-    {
-        $cashiers = \App\Models\User::whereIn('user_role', ['admin', 'cashier', 'manager'])
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->get();
-
-        return $cashiers->map(function ($user) use ($start_date, $end_date, $store_id) {
-            $sales = Sale::where('created_by', $user->id)
-                ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-                ->DateFilter($start_date, $end_date)
-                ->selectRaw('SUM(total_amount) as total_sales, SUM(profit_amount) as total_profit, COUNT(*) as total_transactions')
-                ->first();
-
-            $cashTransactions = Transaction::where('created_by', $user->id)
-                ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-                ->DateFilter($start_date, $end_date)
-                ->where('payment_method', 'Cash')
-                ->sum('amount');
-
-            $refunds = Transaction::where('created_by', $user->id)
-                ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-                ->DateFilter($start_date, $end_date)
-                ->where('amount', '<', 0)
-                ->sum('amount');
-
-            return [
-                'Cashier' => $user->name,
-                'Role' => $user->user_role,
-                'Sales' => $sales->total_sales ?? 0,
-                'Profit' => $sales->total_profit ?? 0,
-                'Transactions' => $sales->total_transactions ?? 0,
-                'Cash Handled' => $cashTransactions,
-                'Refunds' => abs($refunds),
-            ];
-        })->toArray();
-    }
-
-    private function getPurchaseAnalyticsExportData($start_date, $end_date, $store_id)
-    {
-        $purchases = Purchase::with(['contact'])
-            ->when($store_id != 'All', fn($q) => $q->where('store_id', $store_id))
-            ->DateFilter($start_date, $end_date)
-            ->get();
-
-        return $purchases->map(function ($purchase) {
-            return [
-                'Reference' => $purchase->reference_no,
-                'Date' => $purchase->purchase_date,
-                'Vendor' => $purchase->contact->name ?? 'Unknown',
-                'Total Amount' => $purchase->total_amount,
-                'Amount Paid' => $purchase->amount_paid,
-                'Status' => $purchase->status,
-            ];
-        })->toArray();
-    }
-
-    private function exportCsv(array $data, string $filename)
-    {
-        if (empty($data)) {
-            return response()->json(['message' => 'No data to export'], 422);
-        }
-
-        $headers = array_keys($data[0]);
-        $callback = function () use ($headers, $data) {
-            $file = fopen('php://output', 'w');
-            fputcsv($file, $headers);
-            foreach ($data as $row) {
-                fputcsv($file, $row);
-            }
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '.csv"',
-        ]);
-    }
-
-    private function getProfitLossReportData($start_date, $end_date, $store_id)
-    {
-        $sales = Sale::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('SUM(total_amount) as total_sales, SUM(profit_amount) as gross_profit, SUM(discount) as total_discount')
-            ->first();
-
-        $cogs = SaleItem::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('SUM(quantity * unit_cost) as total_cogs')
-            ->join('sales', 'sale_items.sale_id', '=', 'sales.id')
-            ->first();
-
-        $expenses = Expense::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->selectRaw('SUM(amount) as total_expenses')
-            ->first();
-
-        $salaryExpense = SalaryRecord::StoreId($store_id)
-            ->DateFilter($start_date, $end_date)
-            ->sum('net_salary');
-
-        $total_expenses = ($expenses->total_expenses ?? 0) + $salaryExpense;
-
-        return [
-            'Period' => "$start_date to $end_date",
-            'Total Sales' => $sales->total_sales ?? 0,
-            'Discounts' => $sales->total_discount ?? 0,
-            'Net Sales' => ($sales->total_sales ?? 0) - ($sales->total_discount ?? 0),
-            'COGS' => $cogs->total_cogs ?? 0,
-            'Gross Profit' => $sales->gross_profit ?? 0,
-            'Operating Expenses' => $expenses->total_expenses ?? 0,
-            'Salary Expense' => $salaryExpense,
-            'Total Expenses' => $total_expenses,
-            'Net Profit' => ($sales->gross_profit ?? 0) - $total_expenses,
-        ];
-    }
-
-    public function getScheduledReports(Request $request)
-    {
-        $reports = \App\Models\ScheduledReport::with(['creator', 'updater'])->latest()->get();
+        $reports = $this->reportService->getScheduledReports();
 
         return response()->json([
             'data' => $reports,
@@ -1551,11 +703,7 @@ class ReportController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $validated['created_by'] = auth()->id();
-        $validated['updated_by'] = auth()->id();
-        $validated['next_run_at'] = $this->calculateNextRun($validated['frequency'], $validated['time_of_day'], $validated['day_of_week'] ?? null, $validated['day_of_month'] ?? null);
-
-        $report = \App\Models\ScheduledReport::create($validated);
+        $report = $this->reportService->createScheduledReport($validated);
 
         return response()->json([
             'message' => 'Scheduled report created successfully',
@@ -1579,10 +727,7 @@ class ReportController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $validated['updated_by'] = auth()->id();
-        $validated['next_run_at'] = $this->calculateNextRun($validated['frequency'], $validated['time_of_day'], $validated['day_of_week'] ?? null, $validated['day_of_month'] ?? null);
-
-        $report->update($validated);
+        $report = $this->reportService->updateScheduledReport($report, $validated);
 
         return response()->json([
             'message' => 'Scheduled report updated successfully',
@@ -1609,42 +754,107 @@ class ReportController extends Controller
         return response()->json(['message' => 'Report status updated', 'data' => $report]);
     }
 
-    private function calculateNextRun($frequency, $timeOfDay, $dayOfWeek = null, $dayOfMonth = null)
+    private function getSalesExportData($startDate, $endDate, $storeId): array
     {
-        $time = \Carbon\Carbon::createFromFormat('H:i', $timeOfDay);
-        $now = \Carbon\Carbon::now();
+        $sales = Sale::StoreId($storeId)
+            ->DateFilter($startDate, $endDate)
+            ->with(['contact', 'saleItems', 'transactions'])
+            ->get();
 
-        switch ($frequency) {
-            case 'daily':
-                $next = $now->copy()->setTime($time->hour, $time->minute);
-                if ($next->lessThan($now)) {
-                    $next->addDay();
-                }
-                return $next;
+        return $sales->map(function ($sale) {
+            return [
+                'Invoice No' => $sale->invoice_number,
+                'Date' => $sale->sale_date,
+                'Customer' => $sale->contact->name ?? 'Walk-in',
+                'Total Amount' => $sale->total_amount,
+                'Amount Received' => $sale->amount_received,
+                'Discount' => $sale->discount,
+                'Profit' => $sale->profit_amount,
+                'Payment Method' => $sale->transactions->first()->payment_method ?? 'N/A',
+                'Status' => $sale->status,
+                'Store' => $sale->store->name ?? 'N/A',
+            ];
+        })->toArray();
+    }
 
-            case 'weekly':
-                $next = $now->copy()->setTime($time->hour, $time->minute);
-                if ($dayOfWeek !== null) {
-                    $next->next((int) $dayOfWeek);
-                } else {
-                    $next->next(\Carbon\Carbon::MONDAY);
-                }
-                return $next;
+    private function getInventoryExportData($storeId): array
+    {
+        $items = ProductStock::join('products', 'product_stocks.product_id', '=', 'products.id')
+            ->join('product_batches', 'product_stocks.batch_id', '=', 'product_batches.id')
+            ->leftJoin('stores', 'product_stocks.store_id', '=', 'stores.id')
+            ->selectRaw('products.name, products.barcode, product_batches.batch_number, product_stocks.quantity, product_batches.cost, product_batches.price, stores.name as store_name')
+            ->when($storeId != 'All', fn($q) => $q->where('product_stocks.store_id', $storeId))
+            ->get();
 
-            case 'monthly':
-                $next = $now->copy()->setTime($time->hour, $time->minute);
-                if ($dayOfMonth !== null) {
-                    $next->day((int) $dayOfMonth);
-                } else {
-                    $next->day(1);
-                }
-                if ($next->lessThan($now)) {
-                    $next->addMonth();
-                }
-                return $next;
+        return $items->map(function ($item) {
+            return [
+                'Product Name' => $item->name,
+                'Barcode' => $item->barcode,
+                'Batch' => $item->batch_number,
+                'Quantity' => $item->quantity,
+                'Cost Price' => $item->cost,
+                'Selling Price' => $item->price,
+                'Valuation' => $item->quantity * $item->cost,
+                'Store' => $item->store_name ?? 'N/A',
+            ];
+        })->toArray();
+    }
 
-            default:
-                return $now->addDay();
+    private function getDailyCashExportData($startDate, $endDate, $storeId): array
+    {
+        $transactions = Transaction::DateFilter($startDate, $endDate)
+            ->when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+            ->with(['user', 'store'])
+            ->get();
+
+        return $transactions->map(function ($tx) {
+            return [
+                'Date' => $tx->transaction_date,
+                'Type' => $tx->transaction_type,
+                'Method' => $tx->payment_method,
+                'Amount' => $tx->amount,
+                'User' => $tx->user->name ?? 'N/A',
+                'Store' => $tx->store->name ?? 'N/A',
+                'Note' => $tx->note ?? '',
+            ];
+        })->toArray();
+    }
+
+    private function getExpenseAnalyticsExportData($startDate, $endDate, $storeId): array
+    {
+        $expenses = Expense::when($storeId != 'All', fn($q) => $q->where('store_id', $storeId))
+            ->DateFilter($startDate, $endDate)
+            ->get();
+
+        return $expenses->map(function ($e) {
+            return [
+                'Date' => $e->expense_date,
+                'Category' => $e->source,
+                'Amount' => $e->amount,
+                'Note' => $e->note ?? '',
+            ];
+        })->toArray();
+    }
+
+    private function exportCsv(array $data, string $filename)
+    {
+        if (empty($data)) {
+            return response()->json(['message' => 'No data to export'], 422);
         }
+
+        $headers = array_keys($data[0]);
+        $callback = function () use ($headers, $data) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, $headers);
+            foreach ($data as $row) {
+                fputcsv($file, $row);
+            }
+            fclose($file);
+        };
+
+        return response()->stream($callback, 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '.csv"',
+        ]);
     }
 }

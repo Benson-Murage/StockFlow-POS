@@ -111,7 +111,7 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard/Dashboard', [
             'pageLabel' => 'Dashboard',
             'data' => $data,
-            'logo' => $settingArray['shop_logo'],
+            'logo' => $settingArray['shop_logo'] ?? null,
             'version' => $version,
             'store_name' => $store_name,
         ]);

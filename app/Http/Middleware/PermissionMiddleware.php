@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpFoundation\Response;
 
 class PermissionMiddleware
@@ -16,11 +17,12 @@ class PermissionMiddleware
             abort(403, 'Unauthorized.');
         }
 
-        if ($user->user_role === 'super-admin') {
+        if ($user->hasRole('super-admin')) {
             return $next($request);
         }
 
-        if (! $user->hasPermissionTo($permission)) {
+        if (! Permission::where('name', $permission)->where('guard_name', config('auth.defaults.guard', 'web'))->exists()
+            || ! $user->hasPermissionTo($permission)) {
             abort(403, 'Unauthorized. Missing permission: '.$permission);
         }
 

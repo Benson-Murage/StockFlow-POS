@@ -6,9 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\TokenService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 
 class AuthController extends Controller
 {
@@ -49,20 +50,16 @@ class AuthController extends Controller
         $user = User::where('email', $request->input('email'))->first();
 
         if (! $user || ! Hash::check($request->input('password'), $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
-            ]);
+            return $this->invalidCredentialsResponse();
         }
 
         if (! $user->is_active) {
-            throw ValidationException::withMessages([
-                'email' => ['Your account has been deactivated.'],
-            ]);
+            return $this->invalidCredentialsResponse();
         }
 
         $deviceName = $request->input('device_name') ?: 'infopos-mobile';
 
-        $token = $user->createToken($deviceName)->plainTextToken;
+        $token = $this->tokenService->issueToken($user, $deviceName);
 
         return response()->json([
             'success' => true,
@@ -94,15 +91,24 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $user = User::create([
-            'name' => $request->input('name') ?: $request->input('email'),
-            'email' => $request->input('email'),
-            'password' => Hash::make($request->input('password')),
-            'is_active' => 1,
-        ]);
+        [$user, $token] = DB::transaction(function () use ($request) {
+            $email = $request->input('email');
+            $user = User::create([
+                'name' => $request->input('name') ?: $email,
+                'email' => $email,
+                'user_name' => $this->usernameFor($email),
+                'user_role' => User::ROLE_USER,
+                'password' => Hash::make($request->input('password')),
+                'is_active' => true,
+            ]);
 
-        $deviceName = $request->input('device_name') ?: 'infopos-mobile';
-        $token = $user->createToken($deviceName)->plainTextToken;
+            $user->assignRole(Role::findOrCreate(User::ROLE_USER));
+
+            return [$user, $this->tokenService->issueToken(
+                $user,
+                $request->input('device_name') ?: 'infopos-mobile',
+            )];
+        });
 
         return response()->json([
             'success' => true,
@@ -113,6 +119,31 @@ class AuthController extends Controller
                 'name' => $user->name,
             ],
         ], 201);
+    }
+
+    /**
+     * Revoke the current token used for this request (logout).
+     *
+     * @param  Request  $request  The incoming request.
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function logout(Request $request)
+    {
+        $user = $request->user();
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No authenticated user found.',
+            ], 401);
+        }
+
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Logged out successfully.',
+        ]);
     }
 
     /**
@@ -166,5 +197,21 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Logged out from all devices successfully.',
         ]);
+    }
+
+    private function invalidCredentialsResponse()
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'The provided credentials are incorrect.',
+            'errors' => ['email' => ['The provided credentials are incorrect.']],
+        ], 422);
+    }
+
+    private function usernameFor(string $email): string
+    {
+        $base = (string) str($email)->before('@')->slug('_')->substr(0, 40);
+
+        return $base.'_'.str()->lower(str()->random(12));
     }
 }

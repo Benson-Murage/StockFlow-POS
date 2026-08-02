@@ -122,8 +122,8 @@ function AuthenticatedLayout({ header, children, ...props }) {
         if (themeSettings.layout_density === 'compact') root.style.setProperty('--layout-density', '0.5');
         else if (themeSettings.layout_density === 'spacious') root.style.setProperty('--layout-density', '1.5');
         else root.style.setProperty('--layout-density', '1');
-        if (themeSettings.dark_mode === 'on') document.body.classList.add('dark-mode');
-        else document.body.classList.remove('dark-mode');
+        if (themeSettings.dark_mode === 'on') document.body.classList.add('dark');
+        else document.body.classList.remove('dark');
     }, [themeSettings]);
 
     const [mobileOpen, setMobileOpen] = useState(false);

@@ -10,14 +10,14 @@ use App\Repositories\Contracts\ContactRepositoryInterface;
 use App\Repositories\Contracts\InventoryRepositoryInterface;
 use App\Repositories\Contracts\ProductRepositoryInterface;
 use App\Repositories\Contracts\SaleRepositoryInterface;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class RepositoryTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseMigrations;
 
     protected SaleRepositoryInterface $saleRepository;
 

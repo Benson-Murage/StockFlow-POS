@@ -110,7 +110,7 @@ class EmployeeBalanceController extends Controller
 
         $employees = Employee::select('id', 'name')->get();
         $stores = Store::select('id', 'name')->get();
-        $employee = Employee::find($filters['employee']);
+        $employee = isset($filters['employee']) ? Employee::find($filters['employee']) : null;
 
         return Inertia::render('Employee/EmployeeReport', [
             'employees' => $employees,

@@ -24,7 +24,6 @@ import Grid from "@mui/material/Grid";
 import "dayjs/locale/en-gb";
 import dayjs from "dayjs";
 import Swal from "sweetalert2";
-import Hotkeys from "react-hot-keys";
 import Select2 from "react-select";
 import imageCompression from 'browser-image-compression';
 
@@ -80,6 +79,7 @@ export default function Product({ product, collection, product_code, contacts, p
     );
 
     const [productFormData, setFormData] = useState({
+
         name: "",
         description: "",
         sku: "",
@@ -100,6 +100,17 @@ export default function Product({ product, collection, product_code, contacts, p
         delete_image: 0,
         collection_ids: [],
     });
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+                e.preventDefault();
+                document.getElementById("product-form")?.requestSubmit();
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
 
     // Collection multi-select state - separate for categories and tags
     const [selectedCategories, setSelectedCategories] = useState([]);
@@ -270,17 +281,8 @@ export default function Product({ product, collection, product_code, contacts, p
 
     return (
         <AuthenticatedLayout>
-            <Hotkeys
-                keyName="Control+s"
-                onKeyDown={(keyName, e) => {
-                    e.preventDefault();
-                    if (keyName === "Control+s") {
-                        document.getElementById("product-form").requestSubmit();
-                    }
-                }}
-            >
-                <Head title="Products" />
-                <form
+            <Head title="Products" />
+            <form
                     id="product-form"
                     encType="multipart/form-data"
                     onSubmit={handleSubmit}
@@ -739,7 +741,6 @@ export default function Product({ product, collection, product_code, contacts, p
                         </Toolbar>
                     </AppBar>
                 </form>
-            </Hotkeys>
         </AuthenticatedLayout>
     );
 }

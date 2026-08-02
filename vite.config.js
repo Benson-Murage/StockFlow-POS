@@ -34,6 +34,13 @@ export default defineConfig(({ mode }) => ({
             external: [
                 'laravel-vite-plugin',
             ],
+            output: {
+                manualChunks: {
+                    'vendor-mui': ['@mui/material', '@mui/icons-material', '@mui/x-data-grid', '@mui/x-charts', '@mui/x-date-pickers'],
+                    'vendor-charts': ['recharts'],
+                    'vendor-inertia': ['@inertiajs/react', '@inertiajs/progress'],
+                },
+            },
         },
     },
 }));

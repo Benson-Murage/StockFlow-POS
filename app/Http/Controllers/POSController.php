@@ -2,23 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CashLog;
 use App\Models\Charge;
-use App\Models\Collection;
 use App\Models\Contact;
 use App\Models\Product;
-use App\Models\Sale;
-use App\Models\SaleItem;
-use App\Models\Setting;
-use App\Models\Store;
-use App\Models\Transaction;
-use App\Models\CashLog;
+use App\Models\ProductBatch;
 use App\Models\MpesaPayment;
 use App\Models\ProductStock;
-use App\Models\ReloadAndBillMeta;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\Store;
+use App\Models\Transaction;
 use App\Services\CheckoutService;
 use App\Services\DiscountService;
 use App\Services\InventoryService;
 use App\Services\MpesaService;
+use App\Services\PosService;
 use App\Services\ReceiptDataService;
 use App\Services\ReceiptService;
 use App\Services\ReturnService;
@@ -34,120 +33,57 @@ use Inertia\Inertia;
 
 class POSController extends Controller
 {
-    protected CheckoutService $checkoutService;
-    protected DiscountService $discountService;
-    protected InventoryService $inventoryService;
-    protected ReceiptService $receiptService;
-    protected ReturnService $returnService;
-    protected SaleService $saleService;
-
     public function __construct(
-        CheckoutService $checkoutService,
-        DiscountService $discountService,
-        InventoryService $inventoryService,
-        ReceiptService $receiptService,
-        ReturnService $returnService,
-        SaleService $saleService
-    ) {
-        $this->checkoutService = $checkoutService;
-        $this->discountService = $discountService;
-        $this->inventoryService = $inventoryService;
-        $this->receiptService = $receiptService;
-        $this->returnService = $returnService;
-        $this->saleService = $saleService;
-    }
-    /**
-     * Check if MPesa is properly configured (not just non-empty, but also not dummy values)
-     */
+        private CheckoutService $checkoutService,
+        private DiscountService $discountService,
+        private InventoryService $inventoryService,
+        private ReceiptService $receiptService,
+        private ReturnService $returnService,
+        private SaleService $saleService,
+        private PosService $posService
+    ) {}
+
     private function isMpesaConfigured(): bool
     {
-        $consumerKey = config('mpesa.consumer_key');
-        $consumerSecret = config('mpesa.consumer_secret');
-        $shortcode = config('mpesa.shortcode');
-        $passkey = config('mpesa.passkey');
-
-        return ! empty($consumerKey) && ! empty($consumerSecret) &&
-               ! empty($shortcode) && ! empty($passkey) &&
-               ! in_array($consumerKey, ['dummy_key', 'your_consumer_key_here']) &&
-               ! in_array($consumerSecret, ['dummy_secret', 'your_consumer_secret_here']) &&
-               ! in_array($shortcode, ['dummy_shortcode', 'your_shortcode_here']) &&
-               ! in_array($passkey, ['dummy_passkey', 'your_passkey_here']);
+        return app(MpesaService::class)->isConfigured();
     }
 
-    public function getProducts($filters = [])
+    public function index()
     {
-        $allProducts = $filters['all_products'] ?? false;
+        $data = $this->posService->getPosPageData();
 
-        $query = Product::query();
-        $query->select(
-            'products.id',
-            'products.image_url',
-            'products.name',
-            'products.is_stock_managed',
-            DB::raw("COALESCE(pb.batch_number, 'N/A') AS batch_number"),
-            DB::raw('COALESCE(product_stocks.quantity, 0) AS quantity'),
-            DB::raw('COALESCE(product_stocks.quantity, 0) AS stock_quantity'),
-            'pb.cost',
-            'pb.price',
-            'pb.id AS batch_id',
-            'products.meta_data',
-            'products.product_type',
-            'products.alert_quantity',
-            'pb.discount',
-            'pb.discount_percentage'
-        )
-            ->leftJoin('product_batches AS pb', 'products.id', '=', 'pb.product_id') // Join with product_batches using product_id
-            ->leftJoin('product_stocks', 'pb.id', '=', 'product_stocks.batch_id') // Join with product_stocks using batch_id
-            ->where('product_stocks.store_id', session('store_id', Auth::user()->store_id ?? 1))
-            ->where('pb.is_active', 1);
+        return Inertia::render('POS/POS', array_merge($data, [
+            'return_sale' => false,
+            'sale_id' => null,
+            'edit_sale' => false,
+            'sale_data' => null,
+        ]));
+    }
 
-        // Apply category filter if set
-        // Apply collection filter if set (supports categories, tags, brands via pivot)
-        if (isset($filters['collection_id'])) {
-            $query->join('collection_product', 'products.id', '=', 'collection_product.product_id')
-                ->where('collection_product.collection_id', $filters['collection_id']);
-        }
-        // Apply category filter if set (legacy/direct column)
-        elseif (isset($filters['category_id'])) {
-            $query->where('products.category_id', $filters['category_id']);
-        } elseif (! isset($filters['all_products'])) {
-            $query->where('pb.is_featured', 1);
-        }
+    public function editSale(Request $request, $sale_id)
+    {
+        $sale = Sale::findOrFail($sale_id);
+        $data = $this->posService->getPosPageData($sale_id);
 
-        $productsQuery = $query->groupBy(
-            'products.id',
-            'products.image_url',
-            'products.name',
-            'products.discount',
-            'products.is_stock_managed',
-            DB::raw("COALESCE(pb.batch_number, 'N/A')"),
-            'pb.cost',
-            'pb.price',
-            'pb.id',
-            'product_stocks.quantity',
-            'products.product_type',
-            'products.meta_data',
-            'products.alert_quantity',
-            'pb.discount',
-            'pb.discount_percentage'
-        );
+        return Inertia::render('POS/POS', array_merge($data, [
+            'return_sale' => false,
+            'sale_id' => $sale->id,
+            'edit_sale' => true,
+            'sale_data' => $sale,
+        ]));
+    }
 
-        if (! isset($allProducts)) {
-            $productsQuery->limit(20);
-        }
+    public function returnIndex(Request $request, $sale_id)
+    {
+        $sale = Sale::findOrFail($sale_id);
+        $data = $this->posService->getPosPageData($sale_id, true);
 
-        $products = $productsQuery->get();
-
-        // Convert image_url to proper storage URLs
-        $products = $products->map(function ($item) {
-            if (! empty($item->image_url)) {
-                $item->image_url = Storage::url($item->image_url);
-            }
-
-            return $item;
-        });
-
-        return $products;
+        return Inertia::render('POS/POS', array_merge($data, [
+            'return_sale' => true,
+            'sale_id' => $sale_id,
+            'edit_sale' => false,
+            'sale_data' => $sale,
+        ]));
     }
 
     public function getProductsByFilter(Request $request)
@@ -164,289 +100,18 @@ class POSController extends Controller
             $filters['category_id'] = $categoryId;
         }
 
-        // Return all products
         if ($allProducts == 'true') {
             $filters['all_products'] = true;
         }
 
-        $products = $this->getProducts($filters);
+        $products = $this->posService->getProducts(null, false, $filters);
 
         return response()->json($products);
     }
 
-    public function index()
-    {
-        $contacts = Contact::select('id', 'name', 'balance')->customers()->get();
-        $currentStore = Store::find(session('store_id', Auth::user()->store_id));
-
-        if (! $currentStore) {
-            return redirect()->route('store'); // Adjust the route name as necessary
-        }
-        $categories = Collection::where('collection_type', 'category')->get();
-        $allCollections = Collection::all();
-        $products = $this->getProducts();
-        $miscSettings = Setting::where('meta_key', 'misc_settings')->first();
-        $miscSettings = $miscSettings ? json_decode($miscSettings->meta_value, true) : [];
-        $cart_first_focus = $miscSettings['cart_first_focus'] ?? 'quantity';
-        $mpesaEnabled = ($miscSettings['mpesa_enabled'] ?? 'off') === 'on';
-        $mpesaConfigured = $this->isMpesaConfigured();
-
-        // Get default charges
-        $defaultCharges = Charge::where('is_active', true)
-            ->where('is_default', true)
-            ->get()
-            ->map(function ($charge) {
-                return [
-                    'id' => $charge->id,
-                    'name' => $charge->name,
-                    'charge_type' => $charge->charge_type,
-                    'rate_value' => $charge->rate_value,
-                    'rate_type' => $charge->rate_type,
-                    'is_active' => $charge->is_active,
-                ];
-            })
-            ->toArray();
-
-        return Inertia::render('POS/POS', [
-            'products' => $products,
-            'urlImage' => url('/storage/'),
-            'customers' => $contacts,
-            'currentStore' => $currentStore->name,
-            'return_sale' => false,
-            'sale_id' => null,
-            'sale_id' => null,
-            'categories' => $categories,
-            'all_collections' => $allCollections,
-            'cart_first_focus' => $cart_first_focus,
-            'misc_settings' => $miscSettings,
-            'default_charges' => $defaultCharges,
-            'mpesa_enabled' => $mpesaEnabled && $mpesaConfigured,
-            'mpesa_env_configured' => $mpesaConfigured,
-        ]);
-    }
-
-    public function editSale(Request $request, $sale_id)
-    {
-        $sale = Sale::findOrFail($sale_id);
-        $contacts = Contact::select('id', 'name', 'balance')->where('id', $sale->contact_id)->get();
-        $currentStore = Store::find($sale->store_id);
-
-        $categories = Collection::where('collection_type', 'category')->get();
-        $allCollections = Collection::all();
-        $products = $this->getProducts();
-        $miscSettings = Setting::where('meta_key', 'misc_settings')->first();
-        $miscSettings = json_decode($miscSettings->meta_value, true);
-        $cart_first_focus = $miscSettings['cart_first_focus'] ?? 'quantity';
-        $mpesaEnabled = ($miscSettings['mpesa_enabled'] ?? 'off') === 'on';
-        $mpesaConfigured = $this->isMpesaConfigured();
-
-        // Get charges from the sale's sale_items
-        $defaultCharges = SaleItem::where('sale_id', $sale_id)
-            ->where('item_type', 'charge')
-            ->get()
-            ->map(function ($item) {
-                return [
-                    'id' => $item->charge_id ?? $item->id ?? rand(100000, 999999),
-                    'name' => $item->description ?? 'Charge',
-                    'charge_type' => $item->charge_type ?? 'custom',
-                    'rate_value' => $item->rate_value ?? 0,
-                    'rate_type' => $item->rate_type ?? 'fixed',
-                    'is_active' => true,
-                ];
-            })
-            ->values()
-            ->toArray();
-
-        return Inertia::render('POS/POS', [
-            'products' => $products,
-            'urlImage' => url('/storage/'),
-            'customers' => $contacts,
-            'currentStore' => $currentStore->name,
-            'return_sale' => false,
-            'sale_id' => $sale->id,
-            'sale_id' => $sale->id,
-            'categories' => $categories,
-            'all_collections' => $allCollections,
-            'cart_first_focus' => $cart_first_focus,
-            'edit_sale' => true,
-            'sale_data' => $sale,
-            'misc_settings' => $miscSettings,
-            'default_charges' => $defaultCharges,
-            'mpesa_enabled' => $mpesaEnabled && $mpesaConfigured,
-            'mpesa_env_configured' => $mpesaConfigured,
-        ]);
-    }
-
-    public function returnIndex(Request $request, $sale_id)
-    {
-        $sale = Sale::find($sale_id);
-        $contacts = Contact::select('id', 'name', 'balance')->where('id', $sale->contact_id)->get();
-        $currentStore = Store::find($sale->store_id);
-
-        $miscSettings = Setting::where('meta_key', 'misc_settings')->first();
-        $miscSettings = json_decode($miscSettings->meta_value, true);
-        $cart_first_focus = $miscSettings['cart_first_focus'] ?? 'quantity';
-        $mpesaEnabled = ($miscSettings['mpesa_enabled'] ?? 'off') === 'on';
-        $mpesaConfigured = $this->isMpesaConfigured();
-
-        if (! $currentStore) {
-            return redirect()->route('store'); // Adjust the route name as necessary
-        }
-
-        $products = Product::select(
-            'products.id',
-            'products.image_url',
-            'products.name',
-            'si.discount',
-            'products.is_stock_managed',
-            DB::raw("COALESCE(pb.batch_number, 'N/A') AS batch_number"),
-            'si.unit_cost as cost',
-            'si.unit_price as price',
-            'si.quantity',
-            'products.meta_data',
-            'products.product_type',
-            'si.batch_id'
-        )
-            ->join('sale_items AS si', function ($join) use ($sale_id) {
-                $join->on('products.id', '=', 'si.product_id')
-                    ->where('si.sale_id', '=', $sale_id) // Ensure product is associated with the given sale_id
-                    ->where(function ($q) {
-                        $q->where('si.item_type', '!=', 'charge')
-                            ->orWhereNull('si.item_type');
-                    });
-            })
-            ->leftJoin('product_batches AS pb', 'products.id', '=', 'pb.product_id') // Join with product_batches using product_id
-            ->leftJoin('product_stocks AS ps', 'pb.id', '=', 'si.batch_id') // Join with product_stocks using batch_id
-
-            ->groupBy(
-                'products.id',
-                'products.image_url',
-                'products.name',
-                'si.discount',
-                'products.is_stock_managed',
-                DB::raw("COALESCE(pb.batch_number, 'N/A')"),
-                'si.unit_cost',
-                'si.unit_price',
-                'si.batch_id',
-                'si.quantity',
-                'products.product_type',
-                'products.meta_data'
-            )
-            ->get();
-
-        // Convert image_url to proper storage URLs
-        $products = $products->map(function ($item) {
-            if (! empty($item->image_url)) {
-                $item->image_url = Storage::url($item->image_url);
-            }
-
-            return $item;
-        });
-
-        // Get original charges from sale_items
-        $defaultCharges = SaleItem::where('sale_id', $sale_id)
-            ->where('item_type', 'charge')
-            ->get()
-            ->map(function ($item) {
-                return [
-                    'id' => $item->charge_id ?? $item->id ?? rand(100000, 999999),
-                    'name' => $item->description ?? 'Charge',
-                    'charge_type' => $item->charge_type ?? 'custom',
-                    'rate_value' => $item->rate_value ?? 0,
-                    'rate_type' => $item->rate_type ?? 'fixed',
-                    'is_active' => true,
-                ];
-            })
-            ->values()
-            ->toArray();
-
-        return Inertia::render('POS/POS', [
-            'products' => $products,
-            'urlImage' => url('/storage/'),
-            'customers' => $contacts,
-            'return_sale' => true,
-            'sale_id' => $sale_id,
-            'cart_first_focus' => $cart_first_focus,
-            'misc_settings' => $miscSettings,
-            'default_charges' => $defaultCharges,
-            'mpesa_enabled' => $mpesaEnabled && $mpesaConfigured,
-            'mpesa_env_configured' => $mpesaConfigured,
-        ]);
-    }
-
     public function prepareSaleData(Request $request)
     {
-        $edit_sale = $request->input('edit_sale');
-        $edit_sale_id = $request->input('edit_sale_id');
-
-        // Get store_id from request, session, or authenticated user (in that order)
-        $storeId = $request->input('store_id')
-            ?? session('store_id')
-            ?? (Auth::user() ? Auth::user()->store_id : null);
-
-        $saleData = [
-            'store_id' => $storeId,
-            'reference_id' => $request->input('return_sale_id'),
-            'sale_type' => $request->input('return_sale') ? 'return' : 'sale',
-            'contact_id' => $request->input('contact_id'),
-            'sale_date' => $request->input('sale_date', Carbon::now()->toDateString()),
-            'sale_time' => $request->input('sale_time', Carbon::now()->format('H:i:s')),
-            'total_amount' => $request->input('net_total'),
-            'discount' => $request->input('discount'),
-            'amount_received' => $request->input('amount_received', 0),
-            'profit_amount' => $request->input('profit_amount', 0),
-            'status' => 'pending',
-            'payment_status' => 'pending',
-            'note' => $request->input('note'),
-            'created_by' => Auth::id() ?? $request->input('created_by'),
-            'cart_snapshot' => json_encode($request->input('cartItems')),
-        ];
-
-        // Add invoice_number if provided (for offline sync)
-        if ($request->has('invoice_number') && ! empty($request->input('invoice_number'))) {
-            $saleData['invoice_number'] = $request->input('invoice_number');
-        }
-
-        if ($edit_sale && $edit_sale_id) {
-            $sale = Sale::findOrFail($edit_sale_id);
-            $sale->update($saleData);
-
-            // Restore stock
-            foreach ($sale->saleItems as $item) {
-                $product = Product::find($item->product_id);
-
-                if ($product->is_stock_managed) {
-                    $stock = ProductStock::where('store_id', $sale->store_id)
-                        ->where('batch_id', $item->batch_id)
-                        ->first();
-                    if ($stock) {
-                        $restoreQty = $item->quantity + ($item->free_quantity ?? 0);
-                        $stock->quantity += $restoreQty;
-                        $stock->save();
-                    }
-                }
-            }
-
-            // Update contact balance
-            foreach ($sale->transactions as $transaction) {
-                if (in_array($transaction->payment_method, ['Account', 'Credit'])) {
-                    Contact::where('id', $sale->contact_id)
-                        ->increment('balance', $transaction->amount);
-                }
-
-                if ($transaction->payment_method == 'Cash') {
-                    CashLog::where('reference_id', $transaction->id)->where('source', 'sales')->delete();
-                }
-            }
-
-            // Remove transactions and sale items
-            SaleItem::where('sale_id', $sale->id)->delete();
-            Transaction::where('sales_id', $sale->id)->delete();
-        } else {
-            $sale = Sale::create($saleData);
-        }
-
-        return $sale;
+        return $this->saleService->prepareSaleData($request->all(), (bool) $request->input('edit_sale'), $request->input('edit_sale_id'));
     }
 
     public function checkout(Request $request)
@@ -467,21 +132,25 @@ class POSController extends Controller
             return response()->json(['error' => 'Invalid total amount'], 422);
         }
 
-        // Validate cart item / payment structure (defends against tampered payloads).
         $validator = Validator::make($request->all(), [
             'cartItems' => 'required|array|min:1',
             'cartItems.*.id' => 'required|integer',
             'cartItems.*.batch_id' => 'required|integer',
-            'cartItems.*.quantity' => 'required|numeric',
+            'cartItems.*.quantity' => 'required|numeric|min:0.01',
             'cartItems.*.price' => 'required|numeric|min:0',
             'cartItems.*.cost' => 'required|numeric|min:0',
             'cartItems.*.discount' => 'nullable|numeric|min:0',
             'cartItems.*.flat_discount' => 'nullable|numeric|min:0',
+            'cartItems.*.is_stock_managed' => 'required|boolean',
+            'cartItems.*.product_type' => 'required|string',
             'discount' => 'nullable|numeric|min:0',
             'amount_received' => 'nullable|numeric',
+            'payment_method' => 'required|string|in:Cash,Credit,Account,MPesa,Cheque,Card',
             'payments' => 'nullable|array',
             'payments.*.amount' => 'required_with:payments|numeric|min:0.01',
-            'payments.*.payment_method' => 'required_with:payments|string',
+            'payments.*.payment_method' => 'required_with:payments|string|in:Cash,Credit,Account,MPesa,Cheque,Card',
+            'charges' => 'nullable|array',
+            'charges.*.id' => 'required|integer|exists:charges,id',
         ]);
 
         if ($validator->fails()) {
@@ -491,10 +160,43 @@ class POSController extends Controller
             ], 422);
         }
 
+        foreach ($cartItems as $item) {
+            $product = Product::find($item['id']);
+            $batch = ProductBatch::whereKey($item['batch_id'])
+                ->where('product_id', $item['id'])
+                ->where('is_active', true)
+                ->first();
+
+            if (! $product || ! $batch || (bool) $item['is_stock_managed'] !== (bool) $product->is_stock_managed) {
+                return response()->json(['error' => 'Invalid product or batch selection.'], 422);
+            }
+
+            if (round((float) $item['price'], 2) !== round((float) $batch->price, 2)
+                || round((float) $item['cost'], 2) !== round((float) $batch->cost, 2)
+                || (float) ($item['discount'] ?? 0) > (float) $batch->price) {
+                return response()->json(['error' => 'Product pricing has changed. Please refresh and retry the sale.'], 422);
+            }
+        }
+
+        foreach ($charges as $charge) {
+            $configuredCharge = Charge::whereKey($charge['id'])->where('is_active', true)->first();
+            if (! $configuredCharge
+                || $charge['rate_type'] !== $configuredCharge->rate_type
+                || round((float) $charge['rate_value'], 2) !== round((float) $configuredCharge->rate_value, 2)) {
+                return response()->json(['error' => 'Invalid charge configuration.'], 422);
+            }
+        }
+
+        if ($request->boolean('return_sale')) {
+            $originalSale = Sale::find($request->input('return_sale_id'));
+            if (! $originalSale || (! Auth::user()->hasRole('super-admin') && $originalSale->store_id !== Auth::user()->store_id)) {
+                return response()->json(['error' => 'Original sale was not found in your store.'], 404);
+            }
+        }
+
         $isReturn = (bool) $request->input('return_sale');
         $saleDiscount = (float) $request->input('discount', 0);
 
-        // Server-side total recomputation. Never trust the client-supplied net_total.
         $computedSubtotal = 0;
         foreach ($cartItems as $item) {
             $computedSubtotal += ($item['quantity'] * (($item['price'] ?? 0) - ($item['discount'] ?? 0)))
@@ -515,7 +217,6 @@ class POSController extends Controller
         $expectedTotal = round($computedSubtotal - $saleDiscount + $computedCharges, 2);
         $providedTotal = round((float) $total, 2);
 
-        // Allow a small tolerance for rounding differences between client and server.
         if (abs($expectedTotal - $providedTotal) > 0.5) {
             return response()->json([
                 'error' => 'Total amount mismatch. Please refresh and retry the sale.',
@@ -526,7 +227,7 @@ class POSController extends Controller
 
         DB::beginTransaction();
         try {
-            $sale = $this->prepareSaleData($request);
+            $sale = $this->saleService->prepareSaleData($request->all(), (bool) $request->input('edit_sale'), $request->input('edit_sale_id'));
 
             if ($paymentMethod == 'Cash') {
                 Transaction::create([
@@ -544,6 +245,7 @@ class POSController extends Controller
                 $sale->payment_status = 'completed';
                 $sale->save();
             } else {
+                $amountReceived = 0;
                 foreach ($payments as $payment) {
                     if (! isset($payment['amount']) || ! isset($payment['payment_method'])) {
                         continue;
@@ -597,6 +299,7 @@ class POSController extends Controller
                         Transaction::create($transactionData);
                     } elseif ($payment['payment_method'] == 'Credit') {
                         $transactionData['transaction_type'] = 'sale';
+
                         Transaction::create($transactionData);
                         Contact::where('id', $sale->contact_id)->decrement('balance', $payment['amount']);
                     }

@@ -39,8 +39,9 @@ class Sale extends Model
 
         static::created(function ($sale) {
             if (empty($sale->invoice_number)) {
-                DB::transaction(function () use ($sale) {
-                    $store = Store::find($sale->store_id);
+                $callback = function () use ($sale) {
+                    $store = Store::where('id', $sale->store_id)->lockForUpdate()->first();
+
                     if ($store) {
                         $sale_number = $store->current_sale_number + 1;
                         $year = $sale->sale_date instanceof \Carbon\Carbon
@@ -51,9 +52,16 @@ class Sale extends Model
 
                         $sale->save();
 
-                        $store->increment('current_sale_number');
+                        $store->current_sale_number = $sale_number;
+                        $store->save();
                     }
-                });
+                };
+
+                if (DB::transactionLevel() > 0) {
+                    $callback();
+                } else {
+                    DB::transaction($callback);
+                }
             }
         });
     }

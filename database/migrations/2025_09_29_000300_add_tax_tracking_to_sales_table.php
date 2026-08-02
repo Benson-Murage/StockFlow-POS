@@ -24,9 +24,11 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('sales', function (Blueprint $table) {
-            $table->dropIndex(['total_charge_amount']);
-            $table->dropColumn(['total_charge_amount']);
-        });
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('sales', function (Blueprint $table) {
+                $table->dropIndex(['total_charge_amount']);
+                $table->dropColumn(['total_charge_amount']);
+            });
+        }
     }
 };

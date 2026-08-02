@@ -24,7 +24,6 @@ import EmployeeDialog from "./Partials/EmployeeDialog";
 import SalaryFormDialog from "./Partials/SalaryFormDialog";
 import EmployeeBalanceDialog from "./Partials/EmployeeBalanceDialog";
 import PrintIcon from "@mui/icons-material/Print";
-import { data } from "autoprefixer";
 
 const columns = (handleRowClick) => [
     { field: "id", headerName: "ID", width: 80 },

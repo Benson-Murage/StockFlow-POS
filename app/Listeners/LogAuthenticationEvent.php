@@ -12,6 +12,19 @@ use Illuminate\Support\Facades\Request;
 
 class LogAuthenticationEvent
 {
+    /**
+     * Dispatch Laravel authentication events to their event-specific logger.
+     */
+    public function handle(Login|Logout|Failed|Lockout $event): void
+    {
+        match (true) {
+            $event instanceof Login => $this->handleLogin($event),
+            $event instanceof Logout => $this->handleLogout($event),
+            $event instanceof Failed => $this->handleFailed($event),
+            $event instanceof Lockout => $this->handleLockout($event),
+        };
+    }
+
     public function handleLogin(Login $event): void
     {
         $this->log('login', $event->user, null, [

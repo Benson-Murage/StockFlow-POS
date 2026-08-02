@@ -11,14 +11,14 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Store;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PosCheckoutTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseMigrations;
 
     protected User $superAdmin;
 
@@ -328,7 +328,7 @@ class PosCheckoutTest extends TestCase
         $this->actingAs($this->superAdmin)
             ->delete("/sales/{$sale->id}")
             ->assertStatus(200)
-            ->assertJson(['success' => 'Sale deleted successfully']);
+            ->assertJson(['message' => 'Sale deleted successfully']);
 
         $this->assertSoftDeleted('sales', ['id' => $sale->id]);
         $this->stock->refresh();
@@ -348,5 +348,45 @@ class PosCheckoutTest extends TestCase
         $this->actingAs($this->cashier)
             ->delete("/sales/{$sale->id}")
             ->assertStatus(403);
+    }
+
+    public function test_checkout_rejects_negative_quantity_before_creating_a_sale(): void
+    {
+        $this->actingAs($this->cashier)->postJson('/pos/checkout', [
+            'cartItems' => [[
+                'id' => $this->product->id,
+                'batch_id' => $this->batch->id,
+                'quantity' => -1,
+                'price' => 20,
+                'cost' => 10,
+                'is_stock_managed' => true,
+                'product_type' => 'normal',
+            ]],
+            'net_total' => 20,
+            'payment_method' => 'Cash',
+        ])->assertUnprocessable();
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertSame(100.0, (float) $this->stock->fresh()->quantity);
+    }
+
+    public function test_checkout_rejects_client_supplied_price_manipulation(): void
+    {
+        $this->actingAs($this->cashier)->postJson('/pos/checkout', [
+            'cartItems' => [[
+                'id' => $this->product->id,
+                'batch_id' => $this->batch->id,
+                'quantity' => 1,
+                'price' => 1,
+                'cost' => 0,
+                'is_stock_managed' => true,
+                'product_type' => 'normal',
+            ]],
+            'net_total' => 1,
+            'payment_method' => 'Cash',
+        ])->assertUnprocessable()
+            ->assertJsonPath('error', 'Product pricing has changed. Please refresh and retry the sale.');
+
+        $this->assertDatabaseCount('sales', 0);
     }
 }

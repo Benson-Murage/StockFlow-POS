@@ -1,0 +1,147 @@
+﻿
+   PASS  Tests\Feature\ApiAuthTest
+  ✓ api login success                                                                                            6.83s  
+  ✓ api login wrong password                                                                                     0.54s  
+  ✓ api login nonexistent user                                                                                   0.85s  
+  ✓ api login validation                                                                                         0.77s  
+  ✓ api login inactive user                                                                                      0.61s  
+  ✓ api metrics                                                                                                  1.19s  
+
+   PASS  Tests\Feature\AuthTest
+  ✓ guest can view login page                                                                                    9.62s  
+  ✓ user can login with valid credentials                                                                        8.64s  
+  ✓ user cannot login with invalid credentials                                                                   8.90s  
+  ✓ authenticated user can logout                                                                                8.19s  
+  ✓ authenticated user can view dashboard                                                                        9.62s  
+  ✓ guest is redirected from dashboard                                                                           8.58s  
+
+   PASS  Tests\Feature\Auth\AuthenticationTest
+  ✓ login page                                                                                                   6.89s  
+  ✓ login with valid credentials                                                                                 1.91s  
+  ✓ login with wrong password                                                                                    1.75s  
+  ✓ login with nonexistent email                                                                                 1.74s  
+  ✓ login validation                                                                                             1.63s  
+  ✓ logout                                                                                                       1.65s  
+  ✓ guest middleware redirects                                                                                   1.68s  
+  ✓ redirect if authenticated                                                                                    1.67s  
+
+   PASS  Tests\Feature\Auth\EmailVerificationTest
+  ✓ email verification screen can be rendered                                                                    9.85s  
+  ✓ email can be verified                                                                                        9.18s  
+  ✓ email is not verified with invalid hash                                                                      8.04s  
+
+   PASS  Tests\Feature\Auth\LogoutTest
+  ✓ authenticated user can logout                                                                                8.74s  
+  ✓ guest cannot logout                                                                                          8.83s  
+
+   PASS  Tests\Feature\Auth\PasswordConfirmationTest
+  ✓ confirm password screen can be rendered                                                                      9.99s  
+  ✓ password can be confirmed                                                                                    8.90s  
+  ✓ password is not confirmed with invalid password                                                             11.26s  
+
+   PASS  Tests\Feature\Auth\PasswordResetTest
+  ✓ reset password link screen can be rendered                                                                  10.41s  
+  ✓ reset password link can be requested                                                                         9.58s  
+  ✓ reset password screen can be rendered                                                                        8.87s  
+  ✓ password can be reset with valid token                                                                       8.75s  
+
+   PASS  Tests\Feature\Auth\PasswordUpdateTest
+  ✓ password can be updated                                                                                      9.25s  
+  ✓ correct password must be provided to update password                                                         8.30s  
+
+   PASS  Tests\Feature\AuthorizationTest
+  ✓ admin can access pos                                                                                         6.89s  
+  ✓ cashier can access pos                                                                                       2.62s  
+  ✓ cashier cannot access settings                                                                               1.63s  
+  ✓ cashier cannot access users                                                                                  1.37s  
+  ✓ cashier cannot access stores                                                                                 1.12s  
+  ✓ cashier can access dashboard                                                                                 2.61s  
+  ✓ unauthenticated cannot access protected routes                                                               1.81s  
+  ✓ super admin has all permissions                                                                              4.19s  
+
+   PASS  Tests\Feature\ChargeTest
+  ✓ charges index                                                                                                9.83s  
+  ✓ charges requires auth                                                                                        8.49s  
+  ✓ store charge                                                                                                10.16s  
+  ✓ store charge validation                                                                                      8.79s  
+  ✓ store charge duplicate                                                                                      10.66s  
+  ✓ update charge                                                                                                8.38s  
+  ✓ delete charge                                                                                                9.00s  
+  ✓ get active charges                                                                                           8.91s  
+  ✓ get default charges                                                                                          9.60s  
+
+   PASS  Tests\Feature\ChequeTest
+  ✓ cheques index                                                                                                8.63s  
+  ✓ store cheque                                                                                                 1.68s  
+  ✓ store cheque validation                                                                                      1.30s  
+  ✓ update cheque                                                                                                1.13s  
+  ✓ delete cheque                                                                                                1.24s  
+  ✓ delete cheque 404                                                                                            0.92s  
+
+   PASS  Tests\Feature\CollectionTest
+  ✓ collections index                                                                                            9.77s  
+  ✓ store collection                                                                                             8.62s  
+  ✓ store collection validation                                                                                  9.34s  
+  ✓ store collection duplicate                                                                                   8.97s  
+  ✓ update collection                                                                                            8.65s  
+  ✓ quick create collection                                                                                      9.15s  
+  ✓ quick create validation                                                                                      8.80s  
+  ✓ delete collection                                                                                            8.79s  
+  ✓ delete collection 404                                                                                       16.83s  
+
+   PASS  Tests\Feature\ContactTest
+  ✓ customers index                                                                                             12.43s  
+  ✓ vendors index                                                                                                6.61s  
+  ✓ customers requires auth                                                                                      6.83s  
+  ✓ store contact                                                                                                6.51s  
+  ✓ store contact validation                                                                                     5.96s  
+  ✓ update contact                                                                                               6.14s  
+  ✓ update contact 404                                                                                           5.90s  
+  ✓ add loyalty points                                                                                           6.10s  
+  ✓ add loyalty points 404                                                                                       5.86s  
+  ✓ add loyalty redeem insufficient                                                                              6.80s  
+  ✓ add loyalty validation                                                                                       9.24s  
+
+   PASS  Tests\Feature\DashboardTest
+  ✓ dashboard index                                                                                              6.25s  
+  ✓ dashboard requires auth                                                                                      0.73s  
+  ✓ dashboard summary                                                                                            1.10s  
+  ✓ dashboard summary with dates                                                                                 1.22s  
+  ✓ dashboard sold items summary                                                                                 0.98s  
+  ✓ dashboard sold items summary with dates                                                                      0.89s  
+  ✓ dashboard widgets                                                                                            1.83s  
+
+   PASS  Tests\Feature\DiagnoseAuthTest
+  ✓ unauthenticated dashboard redirects                                                                          1.32s  
+  ✓ unauthenticated payroll redirects                                                                            1.00s  
+
+   PASS  Tests\Feature\EmployeeTest
+  ✓ employees index                                                                                              1.64s  
+  ✓ store employee                                                                                               0.98s  
+  ✓ store employee validation                                                                                    1.18s  
+  ✓ update employee                                                                                              1.27s  
+  ✓ delete employee                                                                                              1.72s  
+  ✓ employee balance log                                                                                         1.40s  
+
+   PASS  Tests\Feature\ExpenseTest
+  ✓ store expense                                                                                                1.23s  
+  ✓ store expense validation                                                                                     1.09s  
+  ✓ expense delete                                                                                               1.62s  
+  ✓ expense delete 404                                                                                           1.34s  
+  ✓ expense for drawer creates cash log                                                                          0.83s  
+
+   PASS  Tests\Feature\ExpensesTest
+  ✓ expenses index                                                                                               3.68s  
+  ✓ expenses requires auth                                                                                       2.16s  
+  ✓ store expense                                                                                                1.11s  
+  ✓ delete expense                                                                                               0.98s  
+  ✓ cash log for drawer source                                                                                   1.18s  
+
+   PASS  Tests\Feature\InventoryTest
+  ✓ inventory index                                                                                              2.00s  
+  ✓ inventory requires auth                                                                                      1.97s  
+  ✓ inventory logs                                                                                               1.54s  
+  ✓ inventory purchase page                                                                                      2.01s  
+  ✓ inventory transfer page                                                                                      1.29s  
+  ✓ inventory transfer store                                                                                     1.75s  
+  ✓ store inventory item                                                                                         1.00s  

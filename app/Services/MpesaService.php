@@ -19,6 +19,27 @@ class MpesaService
             : 'https://sandbox.safaricom.co.ke';
     }
 
+    public function isConfigured(): bool
+    {
+        $consumerKey = config('mpesa.consumer_key');
+        $consumerSecret = config('mpesa.consumer_secret');
+        $shortcode = config('mpesa.shortcode');
+        $passkey = config('mpesa.passkey');
+
+        if (empty($consumerKey) || empty($consumerSecret) || empty($shortcode) || empty($passkey)) {
+            return false;
+        }
+
+        if (in_array($consumerKey, ['dummy_key', 'your_consumer_key_here']) ||
+            in_array($consumerSecret, ['dummy_secret', 'your_consumer_secret_here']) ||
+            in_array($shortcode, ['dummy_shortcode', 'your_shortcode_here']) ||
+            in_array($passkey, ['dummy_passkey', 'your_passkey_here'])) {
+            return false;
+        }
+
+        return true;
+    }
+
     protected function accessToken(): string
     {
         $consumerKey = config('mpesa.consumer_key');

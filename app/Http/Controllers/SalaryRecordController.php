@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\CashLog;
 use App\Models\Employee;
+use App\Models\SalaryAdjustment;
 use App\Models\SalaryRecord;
 use App\Models\Store;
 use Illuminate\Http\Request;

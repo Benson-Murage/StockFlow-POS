@@ -14,6 +14,18 @@ use Laravel\Sanctum\PersonalAccessToken;
 class TokenService
 {
     /**
+     * Issue a Sanctum token with the configured lifetime.
+     */
+    public function issueToken(User $user, string $deviceName): string
+    {
+        return $user->createToken(
+            $deviceName,
+            ['*'],
+            now()->addMinutes((int) config('sanctum.expiration', 480)),
+        )->plainTextToken;
+    }
+
+    /**
      * Create a fresh token for the user, carrying over the device name from the
      * currently used token, then delete the old token and return the new
      * plain-text token.
@@ -24,13 +36,15 @@ class TokenService
      */
     public function handleTokenRefresh(User $user, Request $request): string
     {
-        $currentToken = $user->currentAccessToken();
+        $currentToken = $request->bearerToken()
+            ? PersonalAccessToken::findToken($request->bearerToken())
+            : $user->currentAccessToken();
 
         $deviceName = $currentToken instanceof PersonalAccessToken
             ? $currentToken->name
             : 'infopos-mobile';
 
-        $plainTextToken = $user->createToken($deviceName)->plainTextToken;
+        $plainTextToken = $this->issueToken($user, $deviceName);
 
         $this->revokeTokenInstance($currentToken);
 

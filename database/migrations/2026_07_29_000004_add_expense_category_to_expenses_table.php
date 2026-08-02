@@ -16,10 +16,12 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('expenses', function (Blueprint $table) {
-            $table->dropForeign(['category_id']);
-            $table->dropIndex('expenses_category_id_index');
-            $table->dropColumn('category_id');
-        });
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('expenses', function (Blueprint $table) {
+                $table->dropForeign(['category_id']);
+                $table->dropIndex('expenses_category_id_index');
+                $table->dropColumn('category_id');
+            });
+        }
     }
 };

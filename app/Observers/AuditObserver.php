@@ -7,6 +7,30 @@ use Illuminate\Support\Facades\Auth;
 
 class AuditObserver
 {
+    private const SENSITIVE_FIELDS = [
+        'password',
+        'password_hash',
+        'password_confirmation',
+        'api_token',
+        'api_key',
+        'secret',
+        'token',
+        'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'private_key',
+        'access_token',
+        'refresh_token',
+        'client_secret',
+        'consumer_key',
+        'consumer_secret',
+        'passkey',
+        'callback_secret',
+        'mpesa_passkey',
+        'mpesa_consumer_secret',
+        'mpesa_access_token',
+    ];
+
     public function created($model): void
     {
         $this->log('created', $model, null, $model->getAttributes());
@@ -45,8 +69,8 @@ class AuditObserver
             'action' => $event,
             'model_type' => get_class($model),
             'model_id' => $model->id ?? null,
-            'old_values' => $oldValues,
-            'new_values' => $newValues,
+            'old_values' => $oldValues ? $this->filterSensitive($oldValues) : null,
+            'new_values' => $newValues ? $this->filterSensitive($newValues) : null,
             'ip_address' => $ipAddress,
             'user_agent' => $userAgent,
             'url' => $url,
@@ -56,5 +80,14 @@ class AuditObserver
                 'event' => $event,
             ],
         ]);
+    }
+
+    private function filterSensitive(array $values): array
+    {
+        return collect($values)
+            ->reject(function ($value, string $key) {
+                return in_array(strtolower($key), self::SENSITIVE_FIELDS, true);
+            })
+            ->toArray();
     }
 }

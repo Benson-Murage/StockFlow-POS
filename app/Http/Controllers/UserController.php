@@ -6,6 +6,7 @@ use App\Models\Store;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Validator;
@@ -19,7 +20,12 @@ class UserController extends Controller
     {
         $stores = Store::select('id', 'name')->get();
         $roles = Role::orderBy('name')->get();
-        $users = User::select('users.id', 'users.name', 'user_name', 'user_role', 'email', 'stores.name as store_name', 'users.created_at', 'store_id')->leftJoin('stores', 'stores.id', '=', 'users.store_id')->where('user_role', '!=', 'super-admin')->where('is_active', 1)->get();
+        $users = User::select('users.id', 'users.name', 'user_name', 'user_role', 'email', 'stores.name as store_name', 'users.created_at', 'store_id')
+            ->leftJoin('stores', 'stores.id', '=', 'users.store_id')
+            ->where('user_role', '!=', 'super-admin')
+            ->where('is_active', true)
+            ->when(! $this->isSuperAdmin(), fn ($query) => $query->where('users.store_id', Auth::user()->store_id))
+            ->get();
 
         return Inertia::render('User/User', [
             'users' => $users,
@@ -31,6 +37,8 @@ class UserController extends Controller
 
     public function userRole()
     {
+        $this->ensureSuperAdmin();
+
         $roles = Role::with('permissions')->where('name', '!=', 'super-admin')->get()->map(function ($role) {
             // Map each role to include a comma-separated list of permissions
             $role->permissions_list = $role->permissions->pluck('name')->join(', ');
@@ -48,6 +56,8 @@ class UserController extends Controller
 
     public function storeRole(Request $request)
     {
+        $this->ensureSuperAdmin();
+
         // Validation
         $validator = Validator::make($request->all(), [
             'user_role' => 'required|unique:roles,name',
@@ -75,6 +85,8 @@ class UserController extends Controller
 
     public function updateRole(Request $request, $roleId)
     {
+        $this->ensureSuperAdmin();
+
         // Validation
         $validator = Validator::make($request->all(), [
             'user_role' => 'required|exists:roles,name',  // Ensure the role exists
@@ -108,16 +120,21 @@ class UserController extends Controller
             'user_role' => 'required|string|exists:roles,name',
         ]);
 
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'user_name' => $request->user_name,
-            'user_role' => $request->user_role,
-            'store_id' => $request->store_id,
-        ]);
+        $this->ensureAssignableRole($request->user_role);
+        $storeId = $this->resolvedStoreId($request->input('store_id'));
 
-        $user->assignRole($request->user_role);
+        DB::transaction(function () use ($request, $storeId) {
+            $user = User::create([
+                'name' => $request->name,
+                'email' => $request->email,
+                'password' => Hash::make($request->password),
+                'user_name' => $request->user_name,
+                'user_role' => $request->user_role,
+                'store_id' => $storeId,
+            ]);
+
+            $user->assignRole($request->user_role);
+        });
 
         return Redirect::route('users.index');
     }
@@ -125,6 +142,7 @@ class UserController extends Controller
     public function update(Request $request, $id)
     {
         $user = User::findOrFail($id);
+        $this->ensureManageableUser($user);
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -134,19 +152,25 @@ class UserController extends Controller
             'user_role' => 'required|string|exists:roles,name',
         ]);
 
-        $user->name = $request->name;
-        $user->email = $request->email;
-        $user->user_name = $request->user_name;
-        $user->user_role = $request->user_role;
-        $user->store_id = $request->store_id;
+        $this->ensureAssignableRole($request->user_role);
+        $storeId = $this->resolvedStoreId($request->input('store_id'));
 
-        if ($request->filled('password')) {
-            $user->password = Hash::make($request->password);
-        }
+        DB::transaction(function () use ($request, $user, $storeId) {
+            $data = [
+                'name' => $request->name,
+                'email' => $request->email,
+                'user_name' => $request->user_name,
+                'user_role' => $request->user_role,
+                'store_id' => $storeId,
+            ];
 
-        $user->syncRoles($request->user_role);
+            if ($request->filled('password')) {
+                $data['password'] = Hash::make($request->password);
+            }
 
-        $user->save();
+            $user->update($data);
+            $user->syncRoles($request->user_role);
+        });
 
         return Redirect::route('users.index');
     }
@@ -154,6 +178,7 @@ class UserController extends Controller
     public function userDeactivate($id)
     {
         $user = User::findOrFail($id);
+        $this->ensureManageableUser($user);
 
         if (Auth::user()->id === $user->id) {
             return response()->json([
@@ -165,5 +190,31 @@ class UserController extends Controller
         $user->save();
 
         return response()->json(['message' => 'User deactivated successfully.']);
+    }
+
+    private function isSuperAdmin(): bool
+    {
+        return Auth::user()?->hasRole('super-admin') ?? false;
+    }
+
+    private function ensureSuperAdmin(): void
+    {
+        abort_unless($this->isSuperAdmin(), 403, 'Unauthorized. Super admin access required.');
+    }
+
+    private function ensureAssignableRole(string $role): void
+    {
+        abort_if($role === 'super-admin' && ! $this->isSuperAdmin(), 403, 'Unauthorized.');
+    }
+
+    private function ensureManageableUser(User $user): void
+    {
+        abort_if($user->hasRole('super-admin') && ! $this->isSuperAdmin(), 403, 'Unauthorized.');
+        abort_if(! $this->isSuperAdmin() && $user->store_id !== Auth::user()?->store_id, 403, 'Unauthorized.');
+    }
+
+    private function resolvedStoreId(?int $requestedStoreId): ?int
+    {
+        return $this->isSuperAdmin() ? $requestedStoreId : Auth::user()?->store_id;
     }
 }

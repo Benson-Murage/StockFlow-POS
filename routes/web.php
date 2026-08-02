@@ -12,6 +12,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\MediaController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\POSController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductImportController;use App\Http\Controllers\ProfileController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\SaleTemplateController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\TwoFactorAuthenticationController;
 use App\Http\Controllers\UpgradeController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
@@ -50,7 +52,7 @@ Route::get('/', function () {
     return redirect('login');
 })->middleware('check.installed');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'active.user'])->group(function () {
     Route::get('/editor', function () {
         return Inertia::render('BlockEditor/Editor');
     })->middleware('permission:settings');
@@ -106,6 +108,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
         Route::get('/products/export', [ProductImportController::class, 'export'])->name('products.export');
         Route::post('/products/import', [ProductImportController::class, 'import'])->name('products.import');
+        Route::post('/products/bulk-update', [ProductController::class, 'bulkUpdate'])->name('products.bulk-update');
+        Route::get('/products/bulk-editor', function () {
+            $products = \App\Models\Product::with(['batches', 'collections'])->paginate(100);
+            $collections = \App\Models\Collection::select('id', 'name')->get();
+            return Inertia::render('Products/BulkProductEditor', [
+                'products' => $products,
+                'collections' => $collections,
+            ]);
+        })->name('products.bulk-editor');
         Route::post('/products/{id}', [ProductController::class, 'update'])->name('products.update');
         Route::get('/products/search', [ProductController::class, 'searchProduct'])->name('products.search');
         Route::post('/storebatch', [ProductController::class, 'storeNewBatch'])->name('products.newbatch');
@@ -117,15 +128,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/product/{batch_id}/barcode', [ProductController::class, 'getBarcode'])->name('products.barcode');
         Route::get('/product/{batch_id}/barcode-v2', [ProductController::class, 'barcodeV2'])->name('products.barcode-v2');
         Route::get('/api/products/{product_id}/batches', [ProductController::class, 'getBatches'])->name('products.getBatches');
-        Route::get('/products/bulk-editor', function () {
-            $products = \App\Models\Product::with(['batches', 'collections'])->paginate(100);
-            $collections = \App\Models\Collection::select('id', 'name')->get();
-            return Inertia::render('Products/BulkProductEditor', [
-                'products' => $products,
-                'collections' => $collections,
-            ]);
-        })->name('products.bulk-editor');
-        Route::post('/products/bulk-update', [ProductController::class, 'bulkUpdate'])->name('products.bulk-update');
     });
 
     Route::middleware('permission:pos')->group(function () {
@@ -159,6 +161,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/purchases', [PurchaseController::class, 'index'])->name('purchases.index');
         Route::get('/purchase/create', [PurchaseController::class, 'create'])->name('purchases.create');
         Route::post('/purchase/store', [PurchaseController::class, 'store'])->name('purchases.store');
+        Route::get('/purchases/return', [\App\Http\Controllers\PurchaseReturnController::class, 'index'])->name('purchases.return');
+        Route::post('/purchases/return', [\App\Http\Controllers\PurchaseReturnController::class, 'store'])->name('purchases.return.store');
     });
 
     Route::middleware('permission:inventory')->group(function () {
@@ -373,9 +377,9 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('permission:users')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users.index');
         Route::post('/user', [UserController::class, 'store'])->name('user.store');
-        Route::get('/user/role', [UserController::class, 'userRole'])->name('user.role');
-        Route::post('/user/role', [UserController::class, 'storeRole'])->name('user.storeRole');
-        Route::post('/user/{roleId}/role', [UserController::class, 'updateRole'])->name('user.updateRole');
+        Route::get('/user/role', [UserController::class, 'userRole'])->middleware('superadmin')->name('user.role');
+        Route::post('/user/role', [UserController::class, 'storeRole'])->middleware('superadmin')->name('user.storeRole');
+        Route::post('/user/{roleId}/role', [UserController::class, 'updateRole'])->middleware('superadmin')->name('user.updateRole');
         Route::post('/user/{id}', [UserController::class, 'update'])->name('user.update');
         Route::post('/users/{id}/deactivate', [UserController::class, 'userDeactivate'])->name('user.deactivate');
         Route::get('/user/permission-builder', function () {
@@ -383,9 +387,13 @@ Route::middleware(['auth'])->group(function () {
         })->name('user.permission-builder');
     });
 
-    Route::middleware('auth')->group(function () {
+    Route::middleware(['auth', 'active.user'])->group(function () {
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('notifications.unread-count');
+
+        Route::post('/user/two-factor/enable', [TwoFactorAuthenticationController::class, 'enable'])->name('user.two-factor.enable');
+        Route::post('/user/two-factor/confirm', [TwoFactorAuthenticationController::class, 'confirm'])->name('user.two-factor.confirm');
+        Route::post('/user/two-factor/disable', [TwoFactorAuthenticationController::class, 'disable'])->name('user.two-factor.disable');
     });
 });
 

@@ -30,6 +30,7 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string'],
             'password' => ['required', 'string'],
+            'remember' => ['sometimes', 'boolean'],
         ];
     }
 
@@ -57,9 +58,7 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        // Retrieve the input for email or username
-        $credentials = $this->only('email', 'password');
-        $usernameOrEmail = $this->input('email'); // Assuming the input field is still named 'email'
+        $usernameOrEmail = $this->input('email');
 
         // Check if the input is an email or username
         $user = User::where('email', $usernameOrEmail)
@@ -69,8 +68,10 @@ class LoginRequest extends FormRequest
         // If user exists, check active status before authentication
         if ($user) {
             if (! $user->is_active) {
+                RateLimiter::hit($this->throttleKey());
+
                 throw ValidationException::withMessages([
-                    'email' => 'Your account is inactive. Please contact support.',
+                    'email' => trans('auth.failed'),
                 ]);
             }
 

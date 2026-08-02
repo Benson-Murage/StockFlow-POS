@@ -5,20 +5,22 @@ namespace App\Services;
 use App\Models\Sale;
 use App\Models\Store;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class SaleService
 {
     public function prepareSaleData(array $data, bool $editSale, ?int $editSaleId): Sale
     {
-        $storeId = $data['store_id']
-            ?? session('store_id')
-            ?? (Auth::user() ? Auth::user()->store_id : null);
+        $user = Auth::user();
+        $storeId = $user && ! $user->hasRole('super-admin')
+            ? $user->store_id
+            : ($data['store_id'] ?? session('store_id') ?? $user?->store_id);
 
         $saleData = [
             'store_id' => $storeId,
-            'reference_id' => $data['return_sale_id'],
-            'sale_type' => $data['return_sale'] ? 'return' : 'sale',
+            'reference_id' => $data['return_sale_id'] ?? null,
+            'sale_type' => ($data['return_sale'] ?? false) ? 'return' : 'sale',
             'contact_id' => $data['contact_id'],
             'sale_date' => $data['sale_date'] ?? Carbon::now()->toDateString(),
             'sale_time' => $data['sale_time'] ?? Carbon::now()->format('H:i:s'),
@@ -28,7 +30,7 @@ class SaleService
             'profit_amount' => $data['profit_amount'] ?? 0,
             'status' => 'pending',
             'payment_status' => 'pending',
-            'note' => $data['note'],
+            'note' => $data['note'] ?? null,
             'created_by' => Auth::id() ?? $data['created_by'],
             'cart_snapshot' => json_encode($data['cartItems']),
         ];
@@ -47,6 +49,10 @@ class SaleService
     private function updateExistingSale(int $saleId, array $saleData, array $requestData): Sale
     {
         $sale = Sale::findOrFail($saleId);
+
+        if (Auth::check() && ! Auth::user()->hasRole('super-admin') && $sale->store_id !== Auth::user()->store_id) {
+            abort(404);
+        }
         $sale->update($saleData);
 
         foreach ($sale->saleItems as $item) {

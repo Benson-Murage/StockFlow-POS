@@ -21,7 +21,6 @@ import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
 import { styled } from "@mui/material/styles";
 import dayjs from "dayjs";
-import { useReactToPrint } from "react-to-print";
 import Barcode from "./Barcode";
 import { snapdom } from '@zumer/snapdom';
 import { Download } from "lucide-react";
@@ -37,7 +36,6 @@ export function ReceiptDisplay({
     hideActionButtons = false
 }) {
     const contentRef = useRef(null);
-    const reactToPrintFn = useReactToPrint({ contentRef });
     const [receiptNo, setReceiptNo] = useState(sale ? ' ' + sale.sale_prefix + "/" + sale.invoice_number : '');
     const [logoLoaded, setLogoLoaded] = useState(false);
     const formatCurrency = useCurrencyFormatter();
@@ -58,11 +56,11 @@ export function ReceiptDisplay({
     useEffect(() => {
         if (autoTriggerPrint && contentRef.current && logoLoaded) {
             const timer = setTimeout(() => {
-                reactToPrintFn();
+                window.print();
             }, 300);
             return () => clearTimeout(timer);
         }
-    }, [autoTriggerPrint, reactToPrintFn, logoLoaded]);
+    }, [autoTriggerPrint, logoLoaded]);
 
     const handleWhatsAppShare = () => {
         const currentUrl = window.location.href;
@@ -203,7 +201,7 @@ export function ReceiptDisplay({
                                 <Download />
                             </IconButton>
                             <button
-                                onClick={reactToPrintFn}
+                                onClick={() => window.print()}
                                 style={{
                                     padding: '8px 16px',
                                     backgroundColor: '#1976d2',

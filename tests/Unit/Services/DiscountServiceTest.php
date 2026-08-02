@@ -4,8 +4,6 @@ namespace Tests\Unit\Services;
 
 use App\Services\DiscountService;
 
-uses(Tests\TestCase::class);
-
 test('calculate charge amount with percentage rate', function () {
     $discountService = new DiscountService;
     $charge = new \stdClass;

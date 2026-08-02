@@ -23,7 +23,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        if (Schema::hasColumn('sale_items', 'created_by')) {
+        if (Schema::hasColumn('sale_items', 'created_by') && Schema::getConnection()->getDriverName() !== 'sqlite') {
             Schema::table('sale_items', function (Blueprint $table) {
                 $table->dropColumn('created_by');
             });

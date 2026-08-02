@@ -57,6 +57,15 @@ class Purchase extends Model
         return $query;
     }
 
+    public function scopeForStore($query, $storeId)
+    {
+        if (! empty($storeId)) {
+            return $query->where('store_id', $storeId);
+        }
+
+        return $query;
+    }
+
     /**
      * Get all purchase items
      */

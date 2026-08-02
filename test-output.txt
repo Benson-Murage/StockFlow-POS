@@ -1,0 +1,35 @@
+﻿
+   FAIL  Tests\Feature\ApiAuthTest
+  ✓ api login success                                                                                            7.26s  
+  ⨯ api login wrong password                                                                                     0.64s  
+  ⨯ api login nonexistent user                                                                                   0.51s  
+  ✓ api login validation                                                                                         0.49s  
+  ⨯ api login inactive user                                                                                      0.51s  
+  ⨯ api metrics                                                                                                  0.84s  
+
+   PASS  Tests\Feature\AuthTest
+  ✓ guest can view login page                                                                                   19.40s  
+  ✓ user can login with valid credentials                                                                       23.04s  
+  ✓ user cannot login with invalid credentials                                                                  11.61s  
+  ✓ authenticated user can logout                                                                               12.23s  
+  ✓ authenticated user can view dashboard                                                                       17.06s  
+  ✓ guest is redirected from dashboard                                                                          36.85s  
+
+   PASS  Tests\Feature\Auth\AuthenticationTest
+  ✓ login page                                                                                                  16.03s  
+  ✓ login with valid credentials                                                                                 4.19s  
+  ✓ login with wrong password                                                                                    5.53s  
+  ✓ login with nonexistent email                                                                                 2.56s  
+  ✓ login validation                                                                                             4.44s  
+  ✓ logout                                                                                                       3.24s  
+  ✓ guest middleware redirects                                                                                   1.60s  
+  ✓ redirect if authenticated                                                                                    1.61s  
+
+   PASS  Tests\Feature\Auth\EmailVerificationTest
+  ✓ email verification screen can be rendered                                                                   21.06s  
+  ✓ email can be verified                                                                                       19.55s  
+  ✓ email is not verified with invalid hash                                                                     14.62s  
+
+   PASS  Tests\Feature\Auth\LogoutTest
+  ✓ authenticated user can logout                                                                               10.04s  
+  ✓ guest cannot logout                                                                                         12.76s  

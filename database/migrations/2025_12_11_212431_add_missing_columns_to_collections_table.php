@@ -26,7 +26,12 @@ return new class extends Migration
     {
         Schema::table('collections', function (Blueprint $table) {
             $table->dropForeign(['parent_id']);
-            $table->dropColumn(['collection_type', 'parent_id', 'slug']);
         });
+
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('collections', function (Blueprint $table) {
+                $table->dropColumn(['collection_type', 'parent_id', 'slug']);
+            });
+        }
     }
 };

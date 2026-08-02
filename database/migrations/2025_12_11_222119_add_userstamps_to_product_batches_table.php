@@ -25,10 +25,12 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('product_batches', function (Blueprint $table) {
-            $table->dropForeign(['created_by']);
-            $table->dropForeign(['updated_by']);
-            $table->dropColumn(['created_by', 'updated_by']);
-        });
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::table('product_batches', function (Blueprint $table) {
+                $table->dropForeign(['created_by']);
+                $table->dropForeign(['updated_by']);
+                $table->dropColumn(['created_by', 'updated_by']);
+            });
+        }
     }
 };

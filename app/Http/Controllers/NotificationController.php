@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\ActivityLog;
+use Spatie\Activitylog\Models\Activity as ActivityLog;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 

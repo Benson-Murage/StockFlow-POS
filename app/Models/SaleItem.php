@@ -47,6 +47,11 @@ class SaleItem extends Model
         return $this->belongsTo(Product::class);
     }
 
+    public function batch()
+    {
+        return $this->belongsTo(ProductBatch::class, 'batch_id');
+    }
+
     public function charge()
     {
         return $this->belongsTo(Charge::class);

@@ -29,6 +29,7 @@ class DatabaseSeeder extends Seeder
         $superAdminRole = Role::firstOrCreate(['name' => 'super-admin']);
         $adminRole = Role::firstOrCreate(['name' => 'admin']);
         $cashierRole = Role::firstOrCreate(['name' => 'cashier']);
+        Role::firstOrCreate(['name' => User::ROLE_USER]);
 
         $permissions = [
             'pos',

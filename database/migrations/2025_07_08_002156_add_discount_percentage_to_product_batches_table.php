@@ -23,7 +23,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        if (Schema::hasTable('product_batches') && Schema::hasColumn('product_batches', 'discount_percentage')) {
+        if (Schema::hasTable('product_batches') && Schema::hasColumn('product_batches', 'discount_percentage') && Schema::getConnection()->getDriverName() !== 'sqlite') {
             Schema::table('product_batches', function (Blueprint $table) {
                 $table->dropColumn('discount_percentage');
             });

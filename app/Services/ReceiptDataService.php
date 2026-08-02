@@ -85,7 +85,7 @@ class ReceiptDataService
             ->get();
 
         // Fetch user name
-        $user = User::find($sale->created_by);
+        $user = $sale ? User::find($sale->created_by) : null;
 
         return [
             'sale' => $sale,

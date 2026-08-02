@@ -1,0 +1,326 @@
+
+
+Code Coverage Report:
+  2026-08-01 08:30:37
+
+ Summary:
+  Classes:  0.00% (0/150)
+  Methods:  0.00% (0/702)
+  Lines:    0.00% (0/9379)
+
+App\Console\Commands\BackupCleanup
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 10)
+App\Console\Commands\BackupDatabase
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 22)
+App\Console\Commands\HealthCheckCommand
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 17)
+App\Console\Commands\MetricsCommand
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 34)
+App\Console\Commands\ProcessScheduledReports
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/ 63)
+App\Console\Kernel
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  8)
+App\Exceptions\BusinessException
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Exceptions\BusinessValidationException
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Exceptions\Handler
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 72)
+App\Exceptions\InventoryException
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Exceptions\PaymentException
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Exceptions\PurchaseException
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Http\Controllers\Api\AuthController
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 93)
+App\Http\Controllers\Api\HealthController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/111)
+App\Http\Controllers\Api\MetricsController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/ 57)
+App\Http\Controllers\AuditController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/103)
+App\Http\Controllers\Auth\AuthenticatedSessionController
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/ 41)
+App\Http\Controllers\Auth\ConfirmablePasswordController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 10)
+App\Http\Controllers\Auth\EmailVerificationNotificationController
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  4)
+App\Http\Controllers\Auth\EmailVerificationPromptController
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  3)
+App\Http\Controllers\Auth\NewPasswordController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 24)
+App\Http\Controllers\Auth\PasswordController
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  8)
+App\Http\Controllers\Auth\PasswordResetLinkController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 14)
+App\Http\Controllers\Auth\RegisteredUserController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 14)
+App\Http\Controllers\Auth\VerifyEmailController
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  5)
+App\Http\Controllers\BackupController
+  Methods:   0.00% ( 0/14)   Lines:   0.00% (  0/130)
+App\Http\Controllers\ChargeController
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 53)
+App\Http\Controllers\ChequeController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/102)
+App\Http\Controllers\CollectionController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/ 47)
+App\Http\Controllers\ContactController
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/100)
+App\Http\Controllers\Controller
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Http\Controllers\DashboardController
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/173)
+App\Http\Controllers\DevDatabaseController
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 29)
+App\Http\Controllers\EmployeeBalanceController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 94)
+App\Http\Controllers\EmployeeController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/ 92)
+App\Http\Controllers\ExpenseController
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/ 32)
+App\Http\Controllers\InstallerController
+  Methods:   0.00% ( 0/11)   Lines:   0.00% (  0/133)
+App\Http\Controllers\InventoryController
+  Methods:   0.00% ( 0/10)   Lines:   0.00% (  0/273)
+App\Http\Controllers\MediaController
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 53)
+App\Http\Controllers\MpesaController
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 48)
+App\Http\Controllers\NotificationController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 22)
+App\Http\Controllers\POSController
+  Methods:   0.00% ( 0/ 9)   Lines:   0.00% (  0/304)
+App\Http\Controllers\ProductController
+  Methods:   0.00% ( 0/18)   Lines:   0.00% (  0/242)
+App\Http\Controllers\ProductImportController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/210)
+App\Http\Controllers\ProfileController
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 19)
+App\Http\Controllers\PurchaseController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/188)
+App\Http\Controllers\PurchaseReturnController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 47)
+App\Http\Controllers\QuantityController
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 72)
+App\Http\Controllers\QuotationController
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/ 67)
+App\Http\Controllers\ReloadController
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 50)
+App\Http\Controllers\ReportController
+  Methods:   0.00% ( 0/33)   Lines:   0.00% (  0/608)
+App\Http\Controllers\SalaryRecordController
+  Methods:   0.00% ( 0/ 8)   Lines:   0.00% (  0/205)
+App\Http\Controllers\SaleController
+  Methods:   0.00% ( 0/12)   Lines:   0.00% (  0/160)
+App\Http\Controllers\SaleTemplateController
+  Methods:   0.00% ( 0/ 7)   Lines:   0.00% (  0/ 20)
+App\Http\Controllers\SettingController
+  Methods:   0.00% ( 0/16)   Lines:   0.00% (  0/373)
+App\Http\Controllers\ShiftController
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 39)
+App\Http\Controllers\StoreController
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/ 53)
+App\Http\Controllers\SyncController
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  9)
+App\Http\Controllers\TransactionController
+  Methods:   0.00% ( 0/ 7)   Lines:   0.00% (  0/ 82)
+App\Http\Controllers\TwoFactorAuthenticationController
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 59)
+App\Http\Controllers\UpgradeController
+  Methods:   0.00% ( 0/24)   Lines:   0.00% (  0/405)
+App\Http\Controllers\UserController
+  Methods:   0.00% ( 0/ 7)   Lines:   0.00% (  0/ 88)
+App\Http\Middleware\CheckInstalled
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 24)
+App\Http\Middleware\Cors
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 14)
+App\Http\Middleware\HandleInertiaRequests
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 55)
+App\Http\Middleware\IsSuperAdmin
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  4)
+App\Http\Middleware\PermissionMiddleware
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  8)
+App\Http\Middleware\RateLimitMiddleware
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  7)
+App\Http\Middleware\RefreshTokenMiddleware
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 25)
+App\Http\Middleware\RequireTwoFactorAuthentication
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  7)
+App\Http\Middleware\SanitizeInputMiddleware
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 15)
+App\Http\Middleware\SecurityHeadersMiddleware
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 18)
+App\Http\Middleware\TwoFactorMiddleware
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  7)
+App\Http\Requests\Auth\LoginRequest
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/ 35)
+App\Http\Requests\ContactRequest
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 14)
+App\Http\Requests\DailyCashReportRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  6)
+App\Http\Requests\InventoryTransactionRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  9)
+App\Http\Requests\InventoryTransferRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  9)
+App\Http\Requests\ProductRequest
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 24)
+App\Http\Requests\ProfileUpdateRequest
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  4)
+App\Http\Requests\PurchaseRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 23)
+App\Http\Requests\SaleRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 36)
+App\Http\Requests\SalesReportRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  6)
+App\Http\Requests\StoreDailyCashReportRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  8)
+App\Http\Requests\UserStoreRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 17)
+App\Http\Requests\UserUpdateRequest
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 19)
+App\Listeners\LogAuthenticationEvent
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/ 43)
+App\Mail\ScheduledReportMail
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/ 23)
+App\Models\Attachment
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Models\AuditLog
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  2)
+App\Models\CashLog
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/  3)
+App\Models\Charge
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  4)
+App\Models\Cheque
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  2)
+App\Models\Collection
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/  3)
+App\Models\Contact
+  Methods:   0.00% ( 0/11)   Lines:   0.00% (  0/ 38)
+App\Models\Employee
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/  6)
+App\Models\EmployeeBalanceLog
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/  3)
+App\Models\Expense
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 31)
+App\Models\ExpenseCategory
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  1)
+App\Models\InventoryItem
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/  3)
+App\Models\InventoryItemStore
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  2)
+App\Models\InventoryTransaction
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/  5)
+App\Models\InventoryTransactionItem
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  2)
+App\Models\LoyaltyPointTransaction
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/  6)
+App\Models\MpesaPayment
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  1)
+App\Models\Product
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  4)
+App\Models\ProductBatch
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/  3)
+App\Models\ProductStock
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  4)
+App\Models\Purchase
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 10)
+App\Models\PurchaseItem
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  6)
+App\Models\PurchaseTransaction
+  Methods:   0.00% ( 0/ 7)   Lines:   0.00% (  0/ 30)
+App\Models\QuantityAdjustment
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/  3)
+App\Models\Quotation
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  4)
+App\Models\QuotationItem
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/  3)
+App\Models\ReloadAndBillMeta
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  1)
+App\Models\SalaryAdjustment
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/  6)
+App\Models\SalaryRecord
+  Methods:   0.00% ( 0/ 7)   Lines:   0.00% (  0/ 14)
+App\Models\Sale
+  Methods:   0.00% ( 0/ 9)   Lines:   0.00% (  0/ 32)
+App\Models\SaleItem
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 12)
+App\Models\SaleTemplate
+  Methods:  ( 0/ 0)   Lines:  (  0/  0)
+App\Models\ScheduledReport
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  5)
+App\Models\Setting
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 10)
+App\Models\Shift
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/  6)
+App\Models\Store
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/  8)
+App\Models\Transaction
+  Methods:   0.00% ( 0/ 7)   Lines:   0.00% (  0/ 28)
+App\Models\User
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/  8)
+App\Notifications\SaleCreated
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 29)
+App\Notifications\SaleDeleted
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 27)
+App\Observers\AuditObserver
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 33)
+App\Providers\AppServiceProvider
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 57)
+App\Providers\EventServiceProvider
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  1)
+App\Providers\RepositoryServiceProvider
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/  2)
+App\Repositories\EloquentContactRepository
+  Methods:   0.00% ( 0/ 9)   Lines:   0.00% (  0/ 34)
+App\Repositories\EloquentInventoryRepository
+  Methods:   0.00% ( 0/10)   Lines:   0.00% (  0/ 95)
+App\Repositories\EloquentProductRepository
+  Methods:   0.00% ( 0/12)   Lines:   0.00% (  0/ 65)
+App\Repositories\EloquentPurchaseRepository
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 71)
+App\Repositories\EloquentSaleRepository
+  Methods:   0.00% ( 0/ 8)   Lines:   0.00% (  0/ 77)
+App\Repositories\EloquentUserRepository
+  Methods:   0.00% ( 0/ 8)   Lines:   0.00% (  0/ 38)
+App\Services\CheckoutService
+  Methods:   0.00% ( 0/ 8)   Lines:   0.00% (  0/323)
+App\Services\CustomerBalanceService
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/  6)
+App\Services\DiscountService
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 21)
+App\Services\InstallerService
+  Methods:   0.00% ( 0/13)   Lines:   0.00% (  0/225)
+App\Services\InventoryCostService
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/ 71)
+App\Services\InventoryService
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/ 60)
+App\Services\MpesaService
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/143)
+App\Services\PaymentService
+  Methods:   0.00% ( 0/ 6)   Lines:   0.00% (  0/ 73)
+App\Services\PosService
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/124)
+App\Services\ProductService
+  Methods:   0.00% ( 0/10)   Lines:   0.00% (  0/312)
+App\Services\ReceiptDataService
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/ 59)
+App\Services\ReceiptService
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 16)
+App\Services\ReportService
+  Methods:   0.00% ( 0/18)   Lines:   0.00% (  0/309)
+App\Services\ReturnService
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 59)
+App\Services\SaleService
+  Methods:   0.00% ( 0/ 2)   Lines:   0.00% (  0/ 46)
+App\Services\SettingService
+  Methods:   0.00% ( 0/ 4)   Lines:   0.00% (  0/112)
+App\Services\SyncService
+  Methods:   0.00% ( 0/13)   Lines:   0.00% (  0/465)
+App\Services\TokenService
+  Methods:   0.00% ( 0/ 5)   Lines:   0.00% (  0/ 49)
+App\Services\TransactionService
+  Methods:   0.00% ( 0/ 3)   Lines:   0.00% (  0/211)
+App\Traits\Userstamps
+  Methods:   0.00% ( 0/ 1)   Lines:   0.00% (  0/  3)

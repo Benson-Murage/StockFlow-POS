@@ -26,7 +26,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        if (Schema::hasTable('users') && Schema::hasColumn('users', 'is_active')) {
+        if (Schema::hasTable('users') && Schema::hasColumn('users', 'is_active') && Schema::getConnection()->getDriverName() !== 'sqlite') {
             Schema::table('users', function (Blueprint $table) {
                 $table->dropColumn('is_active');
             });
