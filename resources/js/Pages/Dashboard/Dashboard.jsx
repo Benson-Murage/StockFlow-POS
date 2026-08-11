@@ -239,11 +239,27 @@ export default function Dashboard({ data, logo, version, store_name }) {
                         </a>
                     </Grid>
                     <Grid>
-                        <a href="/backup-now" title="Backup now" target="_blank">
-                            <IconButton>
-                                <DatabaseBackup />
-                            </IconButton>
-                        </a>
+                        <IconButton onClick={() => {
+                            axios.get("/api/backups/now").then((response) => {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Backup created',
+                                    text: response.data.filename,
+                                    timer: 3000,
+                                    showConfirmButton: false,
+                                });
+                            }).catch((err) => {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Backup failed',
+                                    text: err.response?.data?.message || err.message,
+                                    timer: 3000,
+                                    showConfirmButton: false,
+                                });
+                            });
+                        }} title="Backup now">
+                            <DatabaseBackup />
+                        </IconButton>
                     </Grid>
                     <Grid>
                         <IconButton onClick={() => {

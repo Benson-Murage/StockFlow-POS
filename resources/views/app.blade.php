@@ -15,8 +15,14 @@
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
-        @init
-        @routes
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-8R5WFKSK8N"></script>
+        <script nonce="{{ Vite::cspNonce() }}">
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-8R5WFKSK8N');
+        </script>
+        @routes(null, Vite::cspNonce())
         @viteReactRefresh
         @vite(['resources/js/app.jsx', "resources/js/Pages/{$page['component']}.jsx"])
         @inertiaHead
@@ -24,6 +30,12 @@
         <link rel="stylesheet" href="{{ asset('css/custom.css') }}">
     </head>
     <body class="font-sans antialiased">
+        <div id="splash" style="display: flex; align-items: center; justify-content: center; height: 100vh; background: #f3f4f6; margin: 0;">
+            <div style="text-align: center;">
+                <h1 style="font-size: 2rem; font-weight: bold; color: #1f2937; margin: 0;">Starting StockFlowPOS</h1>
+                <p style="color: #6b7280; margin-top: 0.5rem;">Please wait while the application loads...</p>
+            </div>
+        </div>
         @inertia
         <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/numeral.js/1.0.3/numeral.min.js"></script>

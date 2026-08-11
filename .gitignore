@@ -7,6 +7,8 @@
 !storage/app/public/templates/
 !storage/app/public/templates/**
 /vendor
+/desktop/payload
+/src-tauri/target
 .env
 .env.backup
 .env.production

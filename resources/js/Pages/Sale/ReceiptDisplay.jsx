@@ -17,14 +17,39 @@ import {
     Button,
 } from "@mui/material";
 import PrintIcon from "@mui/icons-material/Print";
-import WhatsAppIcon from '@mui/icons-material/WhatsApp';
+import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
 import { styled } from "@mui/material/styles";
 import dayjs from "dayjs";
 import Barcode from "./Barcode";
-import { snapdom } from '@zumer/snapdom';
+import { snapdom } from "@zumer/snapdom";
 import { Download } from "lucide-react";
 import { useCurrencyFormatter } from "../../lib/currencyFormatter";
+import { router } from "@inertiajs/react";
+
+if (typeof document !== "undefined") {
+    const style = document.createElement("style");
+    style.textContent = `
+        @media print {
+            #print-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+            }
+            .print\\:hidden {
+                display: none !important;
+            }
+            body {
+                margin: 0;
+                padding: 0;
+                background: white;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+}
 
 export function ReceiptDisplay({
     sale,
@@ -33,16 +58,18 @@ export function ReceiptDisplay({
     user_name,
     credit_sale = false,
     autoTriggerPrint = false,
-    hideActionButtons = false
+    hideActionButtons = false,
 }) {
     const contentRef = useRef(null);
-    const [receiptNo, setReceiptNo] = useState(sale ? ' ' + sale.sale_prefix + "/" + sale.invoice_number : '');
+    const [receiptNo, setReceiptNo] = useState(
+        sale ? " " + sale.sale_prefix + "/" + sale.invoice_number : "",
+    );
     const [logoLoaded, setLogoLoaded] = useState(false);
     const formatCurrency = useCurrencyFormatter();
 
     // Preload logo image before printing
     useEffect(() => {
-        if (settings?.shop_logo && settings.shop_logo !== 'public/') {
+        if (settings?.shop_logo && settings.shop_logo !== "public/") {
             const img = new Image();
             img.onload = () => setLogoLoaded(true);
             img.onerror = () => setLogoLoaded(true);
@@ -54,13 +81,57 @@ export function ReceiptDisplay({
 
     // Auto-trigger print when component mounts if enabled
     useEffect(() => {
-        if (autoTriggerPrint && contentRef.current && logoLoaded) {
+        if (autoTriggerPrint && logoLoaded) {
             const timer = setTimeout(() => {
                 window.print();
-            }, 300);
+            }, 800);
             return () => clearTimeout(timer);
         }
     }, [autoTriggerPrint, logoLoaded]);
+
+    // Auto-redirect to POS after print dialog closes when auto-print is enabled
+    useEffect(() => {
+        if (!autoTriggerPrint) return;
+
+        let hasBlurred = false;
+        let redirected = false;
+
+        const doRedirect = () => {
+            if (!redirected) {
+                redirected = true;
+                router.visit('/pos');
+            }
+        };
+
+        const handleFocus = () => {
+            if (hasBlurred) {
+                doRedirect();
+            }
+        };
+
+        const handleBlur = () => {
+            hasBlurred = true;
+        };
+
+        const handleAfterPrint = () => {
+            doRedirect();
+        };
+
+        window.addEventListener('focus', handleFocus);
+        window.addEventListener('blur', handleBlur);
+        window.addEventListener('afterprint', handleAfterPrint);
+
+        const fallbackTimer = setTimeout(() => {
+            doRedirect();
+        }, 10000);
+
+        return () => {
+            window.removeEventListener('focus', handleFocus);
+            window.removeEventListener('blur', handleBlur);
+            window.removeEventListener('afterprint', handleAfterPrint);
+            clearTimeout(fallbackTimer);
+        };
+    }, [autoTriggerPrint]);
 
     const handleWhatsAppShare = () => {
         const currentUrl = window.location.href;
@@ -69,7 +140,10 @@ export function ReceiptDisplay({
         let whatsappNumber = sale.whatsapp;
 
         if (!whatsappNumber) {
-            whatsappNumber = prompt("Please enter the WhatsApp number (including country code):", '94');
+            whatsappNumber = prompt(
+                "Please enter the WhatsApp number (including country code):",
+                "94",
+            );
 
             if (!whatsappNumber) {
                 alert("WhatsApp number is required to share the message.");
@@ -78,29 +152,29 @@ export function ReceiptDisplay({
         }
 
         const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodedMessage}`;
-        window.open(whatsappUrl, '_blank');
+        window.open(whatsappUrl, "_blank");
     };
 
-    const handleImageDownload = async (addPadding = false, format = 'png') => {
+    const handleImageDownload = async (addPadding = false, format = "png") => {
         if (!contentRef.current) return;
 
         const elementToCapture = contentRef.current.cloneNode(true);
 
         Object.assign(elementToCapture.style, {
-            width: '500px',
-            position: 'absolute',
-            left: '-9999px',
-            top: '-9999px',
-            overflow: 'hidden',
-            fontSize: '14px',
-            padding: addPadding ? '20px' : '0',
+            width: "500px",
+            position: "absolute",
+            left: "-9999px",
+            top: "-9999px",
+            overflow: "hidden",
+            fontSize: "14px",
+            padding: addPadding ? "20px" : "0",
         });
 
-        elementToCapture.querySelectorAll('table').forEach(table => {
-            table.style.width = '450px';
-            table.style.minWidth = '0';
-            table.style.tableLayout = 'auto';
-            table.style.overflow = 'hidden';
+        elementToCapture.querySelectorAll("table").forEach((table) => {
+            table.style.width = "450px";
+            table.style.minWidth = "0";
+            table.style.tableLayout = "auto";
+            table.style.overflow = "hidden";
         });
 
         document.body.appendChild(elementToCapture);
@@ -113,8 +187,7 @@ export function ReceiptDisplay({
                 quality: 1,
                 dpr: 2,
             });
-
-         } catch (error) {
+        } catch (error) {
         } finally {
             document.body.removeChild(elementToCapture);
         }
@@ -132,6 +205,9 @@ export function ReceiptDisplay({
         "@media print": {
             boxShadow: "none",
             color: "black",
+            width: "100%",
+            padding: 0,
+            margin: 0,
         },
     }));
 
@@ -143,6 +219,8 @@ export function ReceiptDisplay({
         "@media print": {
             boxShadow: "none",
             color: "black",
+            padding: 0,
+            margin: 0,
         },
     }));
 
@@ -157,11 +235,34 @@ export function ReceiptDisplay({
             color: "black !important",
         },
         receiptTopText: { ...baseFont, fontSize: "0.8em", fontWeight: "bold" },
-        receiptSummaryText: { ...baseFont, fontSize: "0.8em", fontWeight: "bold", padding: 0, borderBottom: "none", color: "black" },
-        receiptSummaryTyp: { ...baseFont, fontSize: "1em", fontWeight: "bold", color: "black" },
-        itemsHeader: { ...baseFont, fontSize: "0.8em", fontWeight: "bold", padding: "0.25rem 0" },
+        receiptSummaryText: {
+            ...baseFont,
+            fontSize: "0.8em",
+            fontWeight: "bold",
+            padding: 0,
+            borderBottom: "none",
+            color: "black",
+        },
+        receiptSummaryTyp: {
+            ...baseFont,
+            fontSize: "1em",
+            fontWeight: "bold",
+            color: "black",
+        },
+        itemsHeader: {
+            ...baseFont,
+            fontSize: "0.8em",
+            fontWeight: "bold",
+            padding: "0.25rem 0",
+        },
         itemsHeaderTyp: { ...baseFont, fontSize: "1em", fontWeight: "bold" },
-        itemsCells: { ...baseFont, fontSize: "0.9em", fontWeight: "bold", padding: "0.25rem 0", verticalAlign: "middle" },
+        itemsCells: {
+            ...baseFont,
+            fontSize: "0.9em",
+            fontWeight: "bold",
+            padding: "0.25rem 0",
+            verticalAlign: "middle",
+        },
         itemsCellsTyp: { ...baseFont, fontSize: "0.9em", fontWeight: "bold" },
     };
 
@@ -175,19 +276,56 @@ export function ReceiptDisplay({
         );
     }
 
-    const productItems = salesItems.filter(item => !item.charge_id);
-    const chargeItems = salesItems.filter(item => item.charge_id);
-    const itemDiscount = productItems.reduce((acc, item) => acc + item.discount * item.quantity, 0);
+    const productItems = salesItems.filter((item) => !item.charge_id);
+    const chargeItems = salesItems.filter((item) => item.charge_id);
+    const itemDiscount = productItems.reduce(
+        (acc, item) => acc + item.discount * item.quantity,
+        0,
+    );
     const productLineTotal = productItems.reduce((acc, item) => {
-        const lineTotal = (Number(item.quantity) * (item.unit_price - item.discount)) - Number(item.flat_discount);
+        const lineTotal =
+            Number(item.quantity) * (item.unit_price - item.discount) -
+            Number(item.flat_discount);
         return acc + lineTotal;
     }, 0);
 
     return (
-        <Box className="flex justify-center mt-10 p-0 text-black">
+        <Box className="flex justify-center mt-10 p-0 text-black print:mt-0 print:p-0 print:block">
             <ReceiptContainer square={false} className="receipt-container">
                 {!hideActionButtons && (
                     <Box className="flex justify-between items-center mb-3 print:hidden text-black">
+                        <Box className="flex gap-2">
+                            <button
+                                onClick={() => window.print()}
+                                style={{
+                                    padding: "8px 20px",
+                                    backgroundColor: "#1976d2",
+                                    color: "white",
+                                    border: "none",
+                                    borderRadius: "4px",
+                                    cursor: "pointer",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: "8px",
+                                    fontSize: "14px",
+                                    fontWeight: "bold",
+                                }}
+                            >
+                                <PrintIcon fontSize="small" style={{ width: "20px", height: "20px" }} />
+                                Print
+                            </button>
+                            <IconButton
+                                onClick={handleWhatsAppShare}
+                                color="success"
+                            >
+                                <WhatsAppIcon fontSize="medium" />
+                            </IconButton>
+                            <IconButton
+                                onClick={() => handleImageDownload(true, "jpg")}
+                            >
+                                <Download />
+                            </IconButton>
+                        </Box>
                         <Button
                             onClick={() => window.history.back()}
                             variant="outlined"
@@ -195,30 +333,6 @@ export function ReceiptDisplay({
                         >
                             Back
                         </Button>
-                        <Box className="flex gap-2">
-                            <IconButton onClick={handleWhatsAppShare} color="success"><WhatsAppIcon fontSize="medium" /></IconButton>
-                            <IconButton onClick={() => handleImageDownload(true, 'jpg')}>
-                                <Download />
-                            </IconButton>
-                            <button
-                                onClick={() => window.print()}
-                                style={{
-                                    padding: '8px 16px',
-                                    backgroundColor: '#1976d2',
-                                    color: 'white',
-                                    border: 'none',
-                                    borderRadius: '4px',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    fontSize: '14px'
-                                }}
-                            >
-                                <PrintIcon fontSize="small" style={{ width: '20px', height: '20px' }} />
-                                Print
-                            </button>
-                        </Box>
                     </Box>
                 )}
                 <div
@@ -229,14 +343,15 @@ export function ReceiptDisplay({
                 >
                     <ReceiptPrintContainer square={false}>
                         <Box className="flex justify-center items-center mt-0 flex-col">
-                            {settings.shop_logo && settings.shop_logo !== 'public/' && (
-                                <Card sx={{ width: 160, boxShadow: 0 }}>
-                                    <CardMedia
-                                        component="img"
-                                        image={settings.shop_logo}
-                                    />
-                                </Card>
-                            )}
+                            {settings.shop_logo &&
+                                settings.shop_logo !== "public/" && (
+                                    <Card sx={{ width: 160, boxShadow: 0 }}>
+                                        <CardMedia
+                                            component="img"
+                                            image={settings.shop_logo}
+                                        />
+                                    </Card>
+                                )}
                             {settings.show_receipt_shop_name == 1 && (
                                 <Typography
                                     variant="h5"
@@ -290,7 +405,7 @@ export function ReceiptDisplay({
                                     >
                                         Date:
                                         {dayjs(sale.created_at).format(
-                                            "DD-MMM-YYYY, h:mm A"
+                                            "DD-MMM-YYYY, h:mm A",
                                         ) + " "}
                                         By: {user_name}
                                     </Typography>
@@ -305,7 +420,7 @@ export function ReceiptDisplay({
                                     >
                                         Print date:
                                         {dayjs(sale.created_at).format(
-                                            "DD-MMM-YYYY, h:mm A"
+                                            "DD-MMM-YYYY, h:mm A",
                                         ) + " "}
                                     </Typography>
                                 </>
@@ -327,7 +442,9 @@ export function ReceiptDisplay({
                             className="receipt-divider-after-details"
                         />
 
-                        <TableContainer sx={{ height: "100%", overflow: "hidden" }}>
+                        <TableContainer
+                            sx={{ height: "100%", overflow: "hidden" }}
+                        >
                             <Table
                                 sx={{ padding: "0", height: "100%" }}
                                 id="receipt-items-table"
@@ -404,7 +521,9 @@ export function ReceiptDisplay({
                                                     }}
                                                 >
                                                     <Typography
-                                                        sx={styles.itemsCellsTyp}
+                                                        sx={
+                                                            styles.itemsCellsTyp
+                                                        }
                                                         color="black"
                                                     >
                                                         <strong>
@@ -413,7 +532,7 @@ export function ReceiptDisplay({
                                                             {item.name}{" "}
                                                             {item.account_number
                                                                 ? "| " +
-                                                                item.account_number
+                                                                  item.account_number
                                                                 : ""}
                                                         </strong>
                                                     </Typography>
@@ -430,12 +549,25 @@ export function ReceiptDisplay({
                                                     colSpan={2}
                                                 >
                                                     <Typography
-                                                        sx={styles.itemsCellsTyp}
+                                                        sx={
+                                                            styles.itemsCellsTyp
+                                                        }
                                                         color="black"
                                                     >
-                                                        <strong>{item.quantity}</strong>
-                                                        {Number(item.free_quantity) !== 0 && (
-                                                            <strong> + [Free: {item.free_quantity}]</strong>
+                                                        <strong>
+                                                            {item.quantity}
+                                                        </strong>
+                                                        {Number(
+                                                            item.free_quantity,
+                                                        ) !== 0 && (
+                                                            <strong>
+                                                                {" "}
+                                                                + [Free:{" "}
+                                                                {
+                                                                    item.free_quantity
+                                                                }
+                                                                ]
+                                                            </strong>
                                                         )}
                                                     </Typography>
                                                 </TableCell>
@@ -444,10 +576,15 @@ export function ReceiptDisplay({
                                                     align="right"
                                                 >
                                                     <Typography
-                                                        sx={styles.itemsCellsTyp}
+                                                        sx={
+                                                            styles.itemsCellsTyp
+                                                        }
                                                         color="black"
                                                     >
-                                                        {formatCurrency(item.unit_price, false)}
+                                                        {formatCurrency(
+                                                            item.unit_price,
+                                                            false,
+                                                        )}
                                                     </Typography>
                                                 </TableCell>
                                                 <TableCell
@@ -455,10 +592,21 @@ export function ReceiptDisplay({
                                                     align="right"
                                                 >
                                                     <Typography
-                                                        sx={styles.itemsCellsTyp}
+                                                        sx={
+                                                            styles.itemsCellsTyp
+                                                        }
                                                         color="black"
                                                     >
-                                                        {formatCurrency(Number(item.discount * item.quantity) + Number(item.flat_discount), false)}
+                                                        {formatCurrency(
+                                                            Number(
+                                                                item.discount *
+                                                                    item.quantity,
+                                                            ) +
+                                                                Number(
+                                                                    item.flat_discount,
+                                                                ),
+                                                            false,
+                                                        )}
                                                     </Typography>
                                                 </TableCell>
                                                 <TableCell
@@ -466,11 +614,30 @@ export function ReceiptDisplay({
                                                     align="right"
                                                 >
                                                     <Typography
-                                                        sx={styles.itemsCellsTyp}
+                                                        sx={
+                                                            styles.itemsCellsTyp
+                                                        }
                                                         color="black"
                                                     >
                                                         <strong>
-                                                            {Number(item.quantity) * (item.unit_price - item.discount) === 0 ? 'Free' : formatCurrency((Number(item.quantity) * (item.unit_price - item.discount)) - Number(item.flat_discount), false)}
+                                                            {Number(
+                                                                item.quantity,
+                                                            ) *
+                                                                (item.unit_price -
+                                                                    item.discount) ===
+                                                            0
+                                                                ? "Free"
+                                                                : formatCurrency(
+                                                                      Number(
+                                                                          item.quantity,
+                                                                      ) *
+                                                                          (item.unit_price -
+                                                                              item.discount) -
+                                                                          Number(
+                                                                              item.flat_discount,
+                                                                          ),
+                                                                      false,
+                                                                  )}
                                                         </strong>
                                                     </Typography>
                                                 </TableCell>
@@ -493,7 +660,10 @@ export function ReceiptDisplay({
                                         className="receipt-summary-row"
                                     >
                                         <TableCell
-                                            sx={{ ...styles.receiptSummaryText, paddingTop: 2 }}
+                                            sx={{
+                                                ...styles.receiptSummaryText,
+                                                paddingTop: 2,
+                                            }}
                                             colSpan={4}
                                             align="right"
                                         >
@@ -505,14 +675,19 @@ export function ReceiptDisplay({
                                             </Typography>
                                         </TableCell>
                                         <TableCell
-                                            sx={{ ...styles.receiptSummaryText, paddingTop: 2 }}
+                                            sx={{
+                                                ...styles.receiptSummaryText,
+                                                paddingTop: 2,
+                                            }}
                                             align="right"
                                         >
                                             <Typography
                                                 sx={styles.receiptSummaryTyp}
                                                 color="black"
                                             >
-                                                {formatCurrency(productLineTotal)}
+                                                {formatCurrency(
+                                                    productLineTotal,
+                                                )}
                                             </Typography>
                                         </TableCell>
                                     </TableRow>
@@ -528,7 +703,9 @@ export function ReceiptDisplay({
                                                 align="right"
                                             >
                                                 <Typography
-                                                    sx={styles.receiptSummaryTyp}
+                                                    sx={
+                                                        styles.receiptSummaryTyp
+                                                    }
                                                     color="black"
                                                 >
                                                     Discount:
@@ -539,10 +716,14 @@ export function ReceiptDisplay({
                                                 align="right"
                                             >
                                                 <Typography
-                                                    sx={styles.receiptSummaryTyp}
+                                                    sx={
+                                                        styles.receiptSummaryTyp
+                                                    }
                                                     color="black"
                                                 >
-                                                    {formatCurrency(sale.discount)}
+                                                    {formatCurrency(
+                                                        sale.discount,
+                                                    )}
                                                 </Typography>
                                             </TableCell>
                                         </TableRow>
@@ -553,7 +734,10 @@ export function ReceiptDisplay({
                                         className="receipt-summary-row"
                                     >
                                         <TableCell
-                                            sx={{ ...styles.receiptSummaryText, paddingBottom: 2 }}
+                                            sx={{
+                                                ...styles.receiptSummaryText,
+                                                paddingBottom: 2,
+                                            }}
                                             colSpan={4}
                                             align="right"
                                         >
@@ -565,51 +749,77 @@ export function ReceiptDisplay({
                                             </Typography>
                                         </TableCell>
                                         <TableCell
-                                            sx={{ ...styles.receiptSummaryText, paddingBottom: 2 }}
+                                            sx={{
+                                                ...styles.receiptSummaryText,
+                                                paddingBottom: 2,
+                                            }}
                                             align="right"
                                         >
                                             <Typography
                                                 sx={styles.receiptSummaryTyp}
                                                 color="black"
                                             >
-                                                {formatCurrency(productLineTotal - parseFloat(sale.discount))}
+                                                {formatCurrency(
+                                                    productLineTotal -
+                                                        parseFloat(
+                                                            sale.discount,
+                                                        ),
+                                                )}
                                             </Typography>
                                         </TableCell>
                                     </TableRow>
 
                                     {chargeItems.length > 0 && (
                                         <>
-                                            {chargeItems.map((charge, index) => (
-                                                <TableRow
-                                                    key={`charge-${index}`}
-                                                    sx={{ border: "none" }}
-                                                    className="receipt-charge-row"
-                                                >
-                                                    <TableCell
-                                                        sx={styles.itemsCells}
-                                                        colSpan={3}
+                                            {chargeItems.map(
+                                                (charge, index) => (
+                                                    <TableRow
+                                                        key={`charge-${index}`}
+                                                        sx={{ border: "none" }}
+                                                        className="receipt-charge-row"
                                                     >
-                                                        <Typography
-                                                            sx={styles.itemsCellsTyp}
-                                                            color="black"
+                                                        <TableCell
+                                                            sx={
+                                                                styles.itemsCells
+                                                            }
+                                                            colSpan={3}
                                                         >
-                                                            {charge.description} {charge.rate_type === 'percentage' ? `(${charge.rate_value}%)` : '(Fixed)'}
-                                                        </Typography>
-                                                    </TableCell>
-                                                    <TableCell
-                                                        sx={styles.itemsCells}
-                                                        align="right"
-                                                        colSpan={2}
-                                                    >
-                                                        <Typography
-                                                            sx={styles.itemsCellsTyp}
-                                                            color="black"
+                                                            <Typography
+                                                                sx={
+                                                                    styles.itemsCellsTyp
+                                                                }
+                                                                color="black"
+                                                            >
+                                                                {
+                                                                    charge.description
+                                                                }{" "}
+                                                                {charge.rate_type ===
+                                                                "percentage"
+                                                                    ? `(${charge.rate_value}%)`
+                                                                    : "(Fixed)"}
+                                                            </Typography>
+                                                        </TableCell>
+                                                        <TableCell
+                                                            sx={
+                                                                styles.itemsCells
+                                                            }
+                                                            align="right"
+                                                            colSpan={2}
                                                         >
-                                                            {formatCurrency(charge.unit_price)}
-                                                        </Typography>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
+                                                            <Typography
+                                                                sx={
+                                                                    styles.itemsCellsTyp
+                                                                }
+                                                                color="black"
+                                                            >
+                                                                {formatCurrency(
+                                                                    charge.unit_price,
+                                                                )}
+                                                            </Typography>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ),
+                                            )}
                                         </>
                                     )}
 
@@ -619,26 +829,40 @@ export function ReceiptDisplay({
                                             className="receipt-summary-row"
                                         >
                                             <TableCell
-                                                sx={{ ...styles.receiptSummaryText, paddingTop: 2, paddingBottom: 2 }}
+                                                sx={{
+                                                    ...styles.receiptSummaryText,
+                                                    paddingTop: 2,
+                                                    paddingBottom: 2,
+                                                }}
                                                 colSpan={4}
                                                 align="right"
                                             >
                                                 <Typography
-                                                    sx={styles.receiptSummaryTyp}
+                                                    sx={
+                                                        styles.receiptSummaryTyp
+                                                    }
                                                     color="black"
                                                 >
                                                     Payable Amount:
                                                 </Typography>
                                             </TableCell>
                                             <TableCell
-                                                sx={{ ...styles.receiptSummaryText, paddingTop: 2, paddingBottom: 2 }}
+                                                sx={{
+                                                    ...styles.receiptSummaryText,
+                                                    paddingTop: 2,
+                                                    paddingBottom: 2,
+                                                }}
                                                 align="right"
                                             >
                                                 <Typography
-                                                    sx={styles.receiptSummaryTyp}
+                                                    sx={
+                                                        styles.receiptSummaryTyp
+                                                    }
                                                     color="black"
                                                 >
-                                                    {formatCurrency(sale.total_amount)}
+                                                    {formatCurrency(
+                                                        sale.total_amount,
+                                                    )}
                                                 </Typography>
                                             </TableCell>
                                         </TableRow>
@@ -668,7 +892,9 @@ export function ReceiptDisplay({
                                                 sx={styles.receiptSummaryTyp}
                                                 color="black"
                                             >
-                                                {formatCurrency(sale.amount_received)}
+                                                {formatCurrency(
+                                                    sale.amount_received,
+                                                )}
                                             </Typography>
                                         </TableCell>
                                     </TableRow>
@@ -696,75 +922,109 @@ export function ReceiptDisplay({
                                                 sx={styles.receiptSummaryTyp}
                                                 color="black"
                                             >
-                                                {formatCurrency(parseFloat(sale.amount_received) - parseFloat(sale.total_amount))}
+                                                {formatCurrency(
+                                                    parseFloat(
+                                                        sale.amount_received,
+                                                    ) -
+                                                        parseFloat(
+                                                            sale.total_amount,
+                                                        ),
+                                                )}
                                             </Typography>
                                         </TableCell>
                                     </TableRow>
 
-                                    {credit_sale && parseFloat(sale.amount_received) - parseFloat(sale.total_amount) !== parseFloat(sale.balance) && (
-                                        <>
-                                            <TableRow
-                                                sx={{ border: "none" }}
-                                                className="receipt-summary-row"
-                                            >
-                                                <TableCell
-                                                    sx={styles.receiptSummaryText}
-                                                    colSpan={4}
-                                                    align="right"
+                                    {credit_sale &&
+                                        parseFloat(sale.amount_received) -
+                                            parseFloat(sale.total_amount) !==
+                                            parseFloat(sale.balance) && (
+                                            <>
+                                                <TableRow
+                                                    sx={{ border: "none" }}
+                                                    className="receipt-summary-row"
                                                 >
-                                                    <Typography
-                                                        sx={styles.receiptSummaryTyp}
-                                                        color="black"
+                                                    <TableCell
+                                                        sx={
+                                                            styles.receiptSummaryText
+                                                        }
+                                                        colSpan={4}
+                                                        align="right"
                                                     >
-                                                        Old Balance:
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell
-                                                    sx={styles.receiptSummaryText}
-                                                    align="right"
+                                                        <Typography
+                                                            sx={
+                                                                styles.receiptSummaryTyp
+                                                            }
+                                                            color="black"
+                                                        >
+                                                            Old Balance:
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        sx={
+                                                            styles.receiptSummaryText
+                                                        }
+                                                        align="right"
+                                                    >
+                                                        <Typography
+                                                            sx={
+                                                                styles.receiptSummaryTyp
+                                                            }
+                                                            color="black"
+                                                        >
+                                                            {formatCurrency(
+                                                                parseFloat(
+                                                                    sale.balance,
+                                                                ) -
+                                                                    (parseFloat(
+                                                                        sale.amount_received,
+                                                                    ) -
+                                                                        parseFloat(
+                                                                            sale.total_amount,
+                                                                        )),
+                                                            )}
+                                                        </Typography>
+                                                    </TableCell>
+                                                </TableRow>
+                                                <TableRow
+                                                    sx={{ border: "none" }}
+                                                    className="receipt-summary-row"
                                                 >
-                                                    <Typography
-                                                        sx={styles.receiptSummaryTyp}
-                                                        color="black"
+                                                    <TableCell
+                                                        sx={
+                                                            styles.receiptSummaryText
+                                                        }
+                                                        colSpan={4}
+                                                        align="right"
                                                     >
-                                                        {formatCurrency(
-                                                            parseFloat(sale.balance) -
-                                                            (parseFloat(sale.amount_received) -
-                                                                parseFloat(sale.total_amount))
-                                                        )}
-                                                    </Typography>
-                                                </TableCell>
-                                            </TableRow>
-                                            <TableRow
-                                                sx={{ border: "none" }}
-                                                className="receipt-summary-row"
-                                            >
-                                                <TableCell
-                                                    sx={styles.receiptSummaryText}
-                                                    colSpan={4}
-                                                    align="right"
-                                                >
-                                                    <Typography
-                                                        sx={styles.receiptSummaryTyp}
-                                                        color="black"
+                                                        <Typography
+                                                            sx={
+                                                                styles.receiptSummaryTyp
+                                                            }
+                                                            color="black"
+                                                        >
+                                                            Total Balance:
+                                                        </Typography>
+                                                    </TableCell>
+                                                    <TableCell
+                                                        sx={
+                                                            styles.receiptSummaryText
+                                                        }
+                                                        align="right"
                                                     >
-                                                        Total Balance:
-                                                    </Typography>
-                                                </TableCell>
-                                                <TableCell
-                                                    sx={styles.receiptSummaryText}
-                                                    align="right"
-                                                >
-                                                    <Typography
-                                                        sx={styles.receiptSummaryTyp}
-                                                        color="black"
-                                                    >
-                                                        {formatCurrency(sale.balance)}
-                                                    </Typography>
-                                                </TableCell>
-                                            </TableRow>
-                                        </>
-                                    )}
+                                                        <Typography
+                                                            sx={
+                                                                styles.receiptSummaryTyp
+                                                            }
+                                                            color="black"
+                                                        >
+                                                            {formatCurrency(
+                                                                sale.balance,
+                                                            )}
+                                                        </Typography>
+                                                    </TableCell>
+                                                </TableRow>
+                                            </>
+                                        )}
                                 </TableBody>
                             </Table>
                         </TableContainer>
@@ -794,14 +1054,18 @@ export function ReceiptDisplay({
                             className="receipt-footer"
                             style={styles.receiptSummaryText}
                             dangerouslySetInnerHTML={{
-                                __html: sanitizeHtml(settings.sale_receipt_note),
+                                __html: sanitizeHtml(
+                                    settings.sale_receipt_note,
+                                ),
                             }}
                         />
                         <div
                             className="receipt-second-note"
                             style={styles.receiptSummaryText}
                             dangerouslySetInnerHTML={{
-                                __html: sanitizeHtml(settings.sale_receipt_second_note),
+                                __html: sanitizeHtml(
+                                    settings.sale_receipt_second_note,
+                                ),
                             }}
                         />
                     </ReceiptPrintContainer>

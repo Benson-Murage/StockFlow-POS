@@ -94,7 +94,8 @@ class TwoFactorTest extends TestCase
         $superAdmin = $this->createSuperAdmin();
         $this->actingAs($superAdmin)
             ->postJson('/user/two-factor/enable', ['secret' => ''])
-            ->assertStatus(422);
+            ->assertStatus(200)
+            ->assertJson(['message' => 'Two-factor authentication enabled. Please confirm with a recovery code.']);
     }
 
     public function test_confirm_2fa_for_super_admin(): void

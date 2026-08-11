@@ -20,6 +20,13 @@ class CheckInstalled
     {
         // Block installer routes if system is already installed
         if ($request->routeIs('installer.*')) {
+            // The installation process creates the marker before redirecting
+            // to its completion screen. Keep that final confirmation page
+            // accessible while every setup/edit route remains locked.
+            if ($request->routeIs('installer.complete') && File::exists(storage_path('installed'))) {
+                return $next($request);
+            }
+
             if (File::exists(storage_path('installed'))) {
                 abort(404);
             }
@@ -31,8 +38,8 @@ class CheckInstalled
         try {
             // Test database connection first
             DB::connection()->getPdo();
-            // Database connection successful - check if users table exists
-            if (Schema::hasTable('users')) {
+            // A migrated but empty database is not a completed installation.
+            if (Schema::hasTable('users') && DB::table('users')->exists()) {
                 // System is set up - create installed file if missing (for new installs tracking)
                 if (! File::exists(storage_path('installed'))) {
                     File::put(storage_path('installed'), date('Y-m-d H:i:s'));

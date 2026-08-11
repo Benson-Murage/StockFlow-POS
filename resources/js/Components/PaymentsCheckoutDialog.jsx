@@ -165,22 +165,14 @@ export default function PaymentsCheckoutDialog({
                     timer: 2000,
                     timerProgressBar: true,
                 });
-                emptyCart(); //Clear the cart from the Context API
+                emptyCart();
                 setContextDiscount(0);
                 setPayments([])
                 setMpesaPhone('')
                 if (!is_sale) {
                     router.visit("/purchases");
                 } else {
-                    if (!resp.data?.mpesa_pending && openPrintDialog && resp.data.receipt) {
-                        setReceiptData(resp.data.receipt);
-                        setShowPrintModal(true);
-                    } else {
-                        router.visit('/receipt/' + resp.data.sale_id)
-                    }
-                     axios.get('/sale-notification/' + resp.data.sale_id)
-                         .then(() => {})
-                         .catch(() => {});
+                    router.visit('/receipt/' + resp.data.sale_id)
                 }
                 setOpen(false)
             })

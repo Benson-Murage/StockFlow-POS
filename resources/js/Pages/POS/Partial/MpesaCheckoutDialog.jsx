@@ -155,18 +155,9 @@ export default function MpesaCheckoutDialog({ disabled }) {
                     timer: 300,
                     timerProgressBar: true,
                 });
-                emptyCart() //Clear the cart from the Context API
+                emptyCart()
                 setAmountReceived('0')
-                // Don't reset context discount, mpesaPhone, or note - let them persist for next transaction
-                if (!resp.data?.mpesa_pending && openPrintDialog && resp.data.receipt) {
-                    setReceiptData(resp.data.receipt);
-                    setShowPrintModal(true);
-                } else {
-                    router.visit('/receipt/' + resp.data.sale_id)
-                }
-                axios.get('/sale-notification/' + resp.data.sale_id)
-                    .then(() => {})
-                    .catch(() => {});
+                router.visit('/receipt/' + resp.data.sale_id)
                 setOpen(false)
             })
              .catch((error) => {

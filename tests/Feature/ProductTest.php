@@ -122,8 +122,26 @@ class ProductTest extends TestCase
             'cost' => 10, 'price' => 20, 'is_active' => 1, 'product_type' => 'normal',
         ]);
 
-        $this->actingAs($this->admin)->post("/products/{$product->id}/delete")
-            ->assertStatus(404);
+        $batch = ProductBatch::create([
+            'product_id' => $product->id,
+            'batch_number' => 'DEFAULT',
+            'cost' => 10,
+            'price' => 20,
+        ]);
+        ProductStock::create([
+            'product_id' => $product->id,
+            'batch_id' => $batch->id,
+            'store_id' => $this->store->id,
+            'quantity' => 3,
+        ]);
+
+        $this->actingAs($this->admin)->deleteJson("/products/{$product->id}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Product deleted successfully.');
+
+        $this->assertSoftDeleted('products', ['id' => $product->id]);
+        $this->assertSoftDeleted('product_batches', ['id' => $batch->id]);
+        $this->assertSoftDeleted('product_stocks', ['batch_id' => $batch->id]);
     }
 
     public function test_unauthenticated_product_access(): void

@@ -36,6 +36,19 @@ class BackupController extends Controller
         return response()->download($this->absoluteStoragePath($storagePath), $zipFileName);
     }
 
+    public function backupNow()
+    {
+        [$storagePath, $zipFileName] = $this->generateAndStoreBackup();
+
+        return response()->json([
+            'success' => true,
+            'filename' => $zipFileName,
+            'path' => $storagePath,
+            'download_url' => route('backups.download', ['file' => $zipFileName], false),
+            'generated_at' => now()->toIso8601String(),
+        ]);
+    }
+
     public function automation(Request $request)
     {
         $this->guardAutomationToken($request);
@@ -262,6 +275,132 @@ class BackupController extends Controller
             }
 
             $zip->addFile($fileInfo->getPathname(), $zipPath);
+        }
+    }
+
+    public function checkBackupSchedule(Request $request)
+    {
+        $scheduleJson = \App\Models\Setting::where('meta_key', 'backup_schedule')->value('meta_value');
+        if (!$scheduleJson) {
+            return response()->json(['due' => false]);
+        }
+
+        $schedule = json_decode($scheduleJson, true);
+        if (!$schedule || empty($schedule['enabled'])) {
+            return response()->json(['due' => false]);
+        }
+
+        $now = now();
+        $time = $schedule['time'] ?? '02:00';
+        [$hour, $minute] = explode(':', $time);
+        $scheduledTime = $now->copy()->setTime((int)$hour, (int)$minute, 0);
+
+        $lastRun = $schedule['last_run_at'] ? \Carbon\Carbon::parse($schedule['last_run_at']) : null;
+
+        $isDue = false;
+        if ($schedule['frequency'] === 'daily') {
+            $isDue = !$lastRun || ($lastRun->lt($scheduledTime) && $now->gte($scheduledTime));
+        } elseif ($schedule['frequency'] === 'weekly') {
+            $dayOfWeek = (int)($schedule['day_of_week'] ?? 1);
+            if ($now->dayOfWeek === $dayOfWeek) {
+                $isDue = !$lastRun || ($lastRun->lt($scheduledTime) && $now->gte($scheduledTime));
+            }
+        }
+
+        if ($isDue) {
+            try {
+                [$storagePath, $zipFileName] = $this->generateAndStoreBackup();
+
+                $schedule['last_run_at'] = $now->toIso8601String();
+                \App\Models\Setting::updateOrCreate(
+                    ['meta_key' => 'backup_schedule'],
+                    ['meta_value' => json_encode($schedule)]
+                );
+
+                return response()->json([
+                    'due' => true,
+                    'filename' => $zipFileName,
+                    'path' => $storagePath,
+                    'generated_at' => $now->toIso8601String(),
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'due' => true,
+                    'error' => $e->getMessage(),
+                ], 500);
+            }
+        }
+
+        return response()->json(['due' => false]);
+    }
+
+    public function updateBackupSchedule(Request $request)
+    {
+        $request->validate([
+            'enabled' => 'boolean',
+            'frequency' => 'required|string|in:daily,weekly',
+            'time' => 'required|string|regex:/^\d{2}:\d{2}$/',
+            'day_of_week' => 'nullable|integer|min:0|max:6',
+        ]);
+
+        $schedule = [
+            'enabled' => (bool)($request->enabled ?? false),
+            'frequency' => $request->frequency,
+            'time' => $request->time,
+            'day_of_week' => $request->day_of_week ?? 1,
+            'last_run_at' => null,
+        ];
+
+        \App\Models\Setting::updateOrCreate(
+            ['meta_key' => 'backup_schedule'],
+            ['meta_value' => json_encode($schedule)]
+        );
+
+        return response()->json(['success' => true, 'schedule' => $schedule]);
+    }
+
+    public function backupAndClose(Request $request)
+    {
+        $user = $request->user();
+        try {
+            [$storagePath, $zipFileName] = $this->generateAndStoreBackup();
+
+            \Illuminate\Support\Facades\Log::info('Exit backup completed', [
+                'user_id' => $user?->id,
+                'user_name' => $user?->name,
+                'filename' => $zipFileName,
+                'path' => $storagePath,
+            ]);
+
+            \Illuminate\Support\Facades\Log::info('User logged out via exit page', [
+                'user_id' => $user?->id,
+                'user_name' => $user?->name,
+                'email' => $user?->email,
+            ]);
+
+            if ($user) {
+                \Illuminate\Support\Facades\Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Backup completed successfully. You can now close the application.',
+                'filename' => $zipFileName,
+                'path' => $storagePath,
+            ]);
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Exit backup failed', [
+                'user_id' => $user?->id,
+                'user_name' => $user?->name,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Backup failed: ' . $e->getMessage(),
+            ], 500);
         }
     }
 }

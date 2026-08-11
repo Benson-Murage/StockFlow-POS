@@ -589,19 +589,28 @@ function AuthenticatedLayout({ header, children, ...props }) {
                                         selected={isSelected("/audit-log")}
                                     />
                                 )}
+                                {(user.user_role == "admin" || user.user_role == "super-admin") && (
+                                    <NavItem
+                                        href="/permission-requests"
+                                        icon={null}
+                                        label="Permission Requests"
+                                        open={open}
+                                        selected={isSelected("/permission-requests")}
+                                    />
+                                )}
                             </List>
                         </Collapse>
                     </>
                 )}
 
                 <NavItem
-                    href={"#"}
+                    href={"/exit"}
                     icon={LogoutIcon}
                     label="Logout"
                     open={open}
                     onClick={(e) => {
-                        e.preventDefault(); // Prevent default link behavior
-                        router.post(document.location.origin + "/logout"); // Call your logout function here
+                        e.preventDefault();
+                        router.visit('/exit');
                     }}
                 />
             </List>
@@ -653,15 +662,13 @@ function AuthenticatedLayout({ header, children, ...props }) {
                                 color="white"
                                 size="large"
                                 onClick={(e) =>
-                                    router.post(
-                                        document.location.origin + "/logout"
-                                    )
+                                    router.visit('/exit')
                                 }
-                                sx={{ display: { xs: "none", sm: "block" } }}
+                                sx={{ display: { xs: 'none', sm: 'block' } }}
                             >
                                 <LogoutIcon
                                     fontSize="large"
-                                    sx={{ color: "white" }}
+                                    sx={{ color: 'white' }}
                                 />
                             </IconButton>
                         </Tooltip>

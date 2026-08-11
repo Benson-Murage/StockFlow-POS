@@ -106,6 +106,16 @@ export default function Login({ status, canResetPassword, version }) {
             <div className="text-center py-3 text-gray-400 uppercase">StockFlowPOS version {version} <br></br> Developed by: StockFlow Technologies </div>
             </div>
 
+            <div className="mt-4 flex justify-center">
+                <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="text-sm text-gray-600 underline hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+                >
+                    Refresh page
+                </button>
+            </div>
+
             <div className='flex justify-center'>
             <img src={stockflowLogo} alt="StockFlowPOS Logo" style={{height:'60px', objectFit:'contain'}}/>
                 <img src={stockflowIcon} alt="StockFlowPOS Icon" style={{height:'60px', objectFit:'contain'}}/>

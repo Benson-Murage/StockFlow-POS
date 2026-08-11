@@ -114,6 +114,13 @@ class SettingSeeder extends Seeder
                 'height' => 35,
                 'fontSize' => 14,
             ])],
+            ['meta_key' => 'backup_schedule', 'meta_value' => json_encode([
+                'enabled' => false,
+                'frequency' => 'daily',
+                'time' => '02:00',
+                'day_of_week' => 1,
+                'last_run_at' => null,
+            ])],
         ];
 
         foreach ($settings as $setting) {

@@ -18,10 +18,17 @@ class ProfileController extends Controller
      */
     public function edit(Request $request): Response
     {
+        $user = $request->user();
+        $supervisorSettings = $user->supervisor_settings ?? [
+            'default_duration' => 5,
+            'require_password' => false,
+        ];
+
         return Inertia::render('Profile/Edit', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => session('status'),
             'pageLabel' => 'Profile',
+            'supervisorSettings' => $supervisorSettings,
         ]);
     }
 
@@ -60,5 +67,35 @@ class ProfileController extends Controller
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
+    }
+
+    public function updateSupervisorSettings(Request $request)
+    {
+        $request->validate([
+            'default_duration' => ['required', 'integer', 'min:5', 'max:60'],
+            'require_password' => ['required', 'boolean'],
+        ]);
+
+        $request->user()->update([
+            'supervisor_settings' => [
+                'default_duration' => (int) $request->default_duration,
+                'require_password' => (bool) $request->require_password,
+            ],
+        ]);
+
+        return back()->with('success', 'Supervisor settings updated.');
+    }
+
+    public function revokeSessions(Request $request)
+    {
+        $request->validate([
+            'password' => ['required', 'current_password'],
+        ]);
+
+        $request->user()->update([
+            'session_revoked_at' => now(),
+        ]);
+
+        return back()->with('success', 'All sessions have been revoked. You will need to log in again on all devices.');
     }
 }

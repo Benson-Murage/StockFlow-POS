@@ -13,9 +13,11 @@ use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PermissionRequestController;
 use App\Http\Controllers\POSController;
 use App\Http\Controllers\ProductController;
-use App\Http\Controllers\ProductImportController;use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProductImportController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\QuantityController;
 use App\Http\Controllers\QuotationController;
@@ -26,8 +28,10 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleTemplateController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StoreController;
+use App\Http\Controllers\SupervisorController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\TwoFactorAuthenticationController;
+use App\Http\Controllers\TwoFactorChallengeController;
 use App\Http\Controllers\UpgradeController;
 use App\Http\Controllers\UserController;
 use Illuminate\Http\Request;
@@ -57,12 +61,13 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         return Inertia::render('BlockEditor/Editor');
     })->middleware('permission:settings');
 
+    Route::get('/receipt/{id}', [SaleController::class, 'receipt'])->name('sales.receipt');
+    Route::get('/api/receipt-text-raw/{id}', [SaleController::class, 'apiReceipt']);
+    Route::get('/api/sales/{sale}/receipt', [SaleController::class, 'getReceipt'])->name('sales.receipt.api');
+
     Route::middleware('permission:sales')->group(function () {
-        Route::get('/receipt/{id}', [SaleController::class, 'receipt'])->name('sales.receipt');
-        Route::get('/api/receipt-text-raw/{id}', [SaleController::class, 'apiReceipt']);
         Route::get('/pending-sales-receipt/{contact_id}', [SaleController::class, 'pendingSalesReceipt']);
         Route::get('/api/sales/{sale}/status', [SaleController::class, 'getStatus'])->name('sales.status');
-        Route::get('/api/sales/{sale}/receipt', [SaleController::class, 'getReceipt'])->name('sales.receipt.api');
         Route::post('/api/sales/exclude', [SaleController::class, 'getSalesExcluding'])->name('sales.exclude');
     });
 
@@ -106,8 +111,8 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         Route::post('/products', [ProductController::class, 'store'])->name('products.store');
         Route::post('/products/quick-create', [ProductController::class, 'quickCreateByBarcode'])->name('products.quick-create');
         Route::get('/products/import/template', [ProductImportController::class, 'template'])->name('products.import.template');
-        Route::get('/products/export', [ProductImportController::class, 'export'])->name('products.export');
-        Route::post('/products/import', [ProductImportController::class, 'import'])->name('products.import');
+        Route::get('/products/export', [ProductImportController::class, 'export'])->middleware('throttle:10,1')->name('products.export');
+        Route::post('/products/import', [ProductImportController::class, 'import'])->middleware('throttle:10,1')->name('products.import');
         Route::post('/products/bulk-update', [ProductController::class, 'bulkUpdate'])->name('products.bulk-update');
         Route::get('/products/bulk-editor', function () {
             $products = \App\Models\Product::with(['batches', 'collections'])->paginate(100);
@@ -118,6 +123,7 @@ Route::middleware(['auth', 'active.user'])->group(function () {
             ]);
         })->name('products.bulk-editor');
         Route::post('/products/{id}', [ProductController::class, 'update'])->name('products.update');
+        Route::delete('/products/{id}', [ProductController::class, 'destroy'])->name('products.destroy');
         Route::get('/products/search', [ProductController::class, 'searchProduct'])->name('products.search');
         Route::post('/storebatch', [ProductController::class, 'storeNewBatch'])->name('products.newbatch');
         Route::post('/checkBatch', [ProductController::class, 'checkBatch'])->name('products.checkbatch');
@@ -286,7 +292,7 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         Artisan::call('event:clear');
         Artisan::call('optimize:clear');
 
-        return 'All caches cleared and configurations updated!';
+        return response()->view('clear-cache', [], 200);
     })->middleware('superadmin');
 
     Route::get('/check-update', function () {
@@ -295,8 +301,11 @@ Route::middleware(['auth', 'active.user'])->group(function () {
 
     Route::middleware('superadmin')->group(function () {
         Route::get('/api/backups', [BackupController::class, 'listBackups'])->name('backups.list');
+        Route::get('/api/backups/now', [BackupController::class, 'backupNow'])->name('backups.now');
+        Route::get('/api/backups/check-schedule', [BackupController::class, 'checkBackupSchedule'])->name('backups.check-schedule');
+        Route::post('/api/backups/schedule', [BackupController::class, 'updateBackupSchedule'])->name('backups.update-schedule');
         Route::delete('/api/backups/{file}', [BackupController::class, 'deleteBackup'])
-            ->where('file', '[A-Za-z0-9._-]+')
+
             ->name('backups.delete');
         Route::get('/download-backup/{file}', [BackupController::class, 'download'])->name('backups.download');
         Route::get('/backup-now', [BackupController::class, 'downloadBackupZip'])->name('backups.download-now');
@@ -391,9 +400,33 @@ Route::middleware(['auth', 'active.user'])->group(function () {
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('/api/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('notifications.unread-count');
 
-        Route::post('/user/two-factor/enable', [TwoFactorAuthenticationController::class, 'enable'])->name('user.two-factor.enable');
-        Route::post('/user/two-factor/confirm', [TwoFactorAuthenticationController::class, 'confirm'])->name('user.two-factor.confirm');
-        Route::post('/user/two-factor/disable', [TwoFactorAuthenticationController::class, 'disable'])->name('user.two-factor.disable');
+        Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.challenge');
+        Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->middleware('throttle:10,1')->name('two-factor.challenge.store');
+
+        Route::post('/user/two-factor/enable', [TwoFactorAuthenticationController::class, 'enable'])->middleware('throttle:5,1')->name('user.two-factor.enable');
+        Route::post('/user/two-factor/confirm', [TwoFactorAuthenticationController::class, 'confirm'])->middleware('throttle:5,1')->name('user.two-factor.confirm');
+        Route::post('/user/two-factor/disable', [TwoFactorAuthenticationController::class, 'disable'])->middleware('throttle:5,1')->name('user.two-factor.disable');
+
+        Route::middleware('permission:users')->group(function () {
+            Route::get('/permission-requests', [PermissionRequestController::class, 'index'])->name('permission-requests.index');
+            Route::post('/permission-requests/{permissionRequest}/approve', [PermissionRequestController::class, 'approve'])->name('permission-requests.approve');
+            Route::post('/permission-requests/{permissionRequest}/reject', [PermissionRequestController::class, 'reject'])->name('permission-requests.reject');
+            Route::post('/permission-requests/{permissionRequest}/revoke', [PermissionRequestController::class, 'revoke'])->name('permission-requests.revoke');
+            Route::post('/profile/supervisor-settings', [ProfileController::class, 'updateSupervisorSettings'])->name('profile.supervisor-settings');
+        });
+
+        Route::post('/profile/revoke-sessions', [ProfileController::class, 'revokeSessions'])->name('profile.revoke-sessions');
+
+        Route::post('/permission-requests', [PermissionRequestController::class, 'store'])->name('permission-requests.store');
+        Route::get('/api/permission-requests/check', [PermissionRequestController::class, 'check'])->name('permission-requests.check');
+
+        Route::post('/api/supervisor/authorize', [SupervisorController::class, 'authorize'])->middleware('throttle:5,1')->name('supervisor.authorize');
+
+        Route::get('/exit', function () {
+            return Inertia::render('Exit');
+        })->name('exit');
+
+        Route::post('/exit/backup-and-close', [BackupController::class, 'backupAndClose'])->name('exit.backup');
     });
 });
 

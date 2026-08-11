@@ -22,6 +22,12 @@ class Kernel extends ConsoleKernel
         $schedule->command('queue:work --sleep=3 --tries=3 --max-time=3600')
             ->everyMinute()
             ->withoutOverlapping();
+
+        // Expire temporary permission requests every minute
+        $schedule->command('permissions:expire')->everyMinute()->withoutOverlapping();
+
+        // Weekly file backup (media, uploads, previous backups)
+        $schedule->command('backup:files')->weeklyOn(1, '02:30');
     }
 
     protected function commands(): void

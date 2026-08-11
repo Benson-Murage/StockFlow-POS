@@ -24,6 +24,10 @@ import {
     FormControl,
     Snackbar,
     Alert,
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogActions,
 } from "@mui/material";
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -92,11 +96,18 @@ export default function ScheduledReports({ scheduledReports }) {
         }
 
         setLoading(true);
-        const payload = {
-            ...formData,
-            recipients: formData.recipients ? formData.recipients.split(',').map(r => r.trim()) : [],
-            export_formats: JSON.parse(formData.export_formats || '["csv"]'),
-        };
+        let payload;
+        try {
+            payload = {
+                ...formData,
+                recipients: formData.recipients ? formData.recipients.split(',').map(r => r.trim()) : [],
+                export_formats: JSON.parse(formData.export_formats || '["csv"]'),
+            };
+        } catch (parseError) {
+            setLoading(false);
+            Swal.fire('Error', 'Export formats must be valid JSON (e.g., ["csv"])', 'error');
+            return;
+        }
 
         try {
             if (editingId) {
@@ -111,7 +122,8 @@ export default function ScheduledReports({ scheduledReports }) {
             resetForm();
             loadReports();
         } catch (error) {
-            Swal.fire('Error', 'Failed to save scheduled report', 'error');
+            const message = error.response?.data?.message || 'Failed to save scheduled report';
+            Swal.fire('Error', message, 'error');
         } finally {
             setLoading(false);
         }
@@ -300,52 +312,52 @@ function ScheduleDialog({ open, setOpen, formData, setFormData, onSubmit, editin
     };
 
     return (
-        <Paper sx={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 500, maxHeight: '80vh', overflow: 'auto', zIndex: 1300, p: 3 }} open={open} onClose={() => setOpen(false)}>
-            <Typography variant="h6" sx={{ mb: 2 }}>
-                {editingId ? 'Edit Schedule' : 'New Scheduled Report'}
-            </Typography>
+        <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
+            <DialogTitle>{editingId ? 'Edit Schedule' : 'New Scheduled Report'}</DialogTitle>
             <form onSubmit={onSubmit}>
-                <Grid container spacing={2}>
-                    <Grid size={12}>
-                        <TextField fullWidth label="Report Name" size="small" name="name" value={formData.name} onChange={handleChange} required />
+                <DialogContent>
+                    <Grid container spacing={2}>
+                        <Grid size={12}>
+                            <TextField fullWidth label="Report Name" size="small" name="name" value={formData.name} onChange={handleChange} required />
+                        </Grid>
+                        <Grid size={{ xs: 6 }}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel>Report Type</InputLabel>
+                                <Select name="report_type" value={formData.report_type} label="Report Type" onChange={handleChange}>
+                                    {reportTypes.map((t) => <MenuItem key={t.value} value={t.value}>{t.label}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid size={{ xs: 6 }}>
+                            <FormControl fullWidth size="small">
+                                <InputLabel>Frequency</InputLabel>
+                                <Select name="frequency" value={formData.frequency} label="Frequency" onChange={handleChange}>
+                                    {frequencies.map((f) => <MenuItem key={f.value} value={f.value}>{f.label}</MenuItem>)}
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                        <Grid size={{ xs: 6 }}>
+                            <TextField fullWidth label="Time" type="time" size="small" name="time_of_day" value={formData.time_of_day} onChange={handleChange} slotProps={{ inputLabel: { shrink: true } }} />
+                        </Grid>
+                        <Grid size={{ xs: 6 }}>
+                            <TextField fullWidth label="Recipients (comma separated)" size="small" name="recipients" value={formData.recipients} onChange={handleChange} placeholder="email1@example.com, email2@example.com" />
+                        </Grid>
+                        <Grid size={12}>
+                            <TextField fullWidth label="Export Formats (JSON array)" size="small" name="export_formats" value={formData.export_formats} onChange={handleChange} placeholder='["csv", "pdf"]' />
+                        </Grid>
+                        <Grid size={12}>
+                            <FormControlLabel
+                                control={<Switch name="is_active" checked={formData.is_active} onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })} />}
+                                label="Active"
+                            />
+                        </Grid>
                     </Grid>
-                    <Grid size={{ xs: 6 }}>
-                        <FormControl fullWidth size="small">
-                            <InputLabel>Report Type</InputLabel>
-                            <Select name="report_type" value={formData.report_type} label="Report Type" onChange={handleChange}>
-                                {reportTypes.map((t) => <MenuItem key={t.value} value={t.value}>{t.label}</MenuItem>)}
-                            </Select>
-                        </FormControl>
-                    </Grid>
-                    <Grid size={{ xs: 6 }}>
-                        <FormControl fullWidth size="small">
-                            <InputLabel>Frequency</InputLabel>
-                            <Select name="frequency" value={formData.frequency} label="Frequency" onChange={handleChange}>
-                                {frequencies.map((f) => <MenuItem key={f.value} value={f.value}>{f.label}</MenuItem>)}
-                            </Select>
-                        </FormControl>
-                    </Grid>
-                    <Grid size={{ xs: 6 }}>
-                        <TextField fullWidth label="Time" type="time" size="small" name="time_of_day" value={formData.time_of_day} onChange={handleChange} slotProps={{ inputLabel: { shrink: true } }} />
-                    </Grid>
-                    <Grid size={{ xs: 6 }}>
-                        <TextField fullWidth label="Recipients (comma separated)" size="small" name="recipients" value={formData.recipients} onChange={handleChange} placeholder="email1@example.com, email2@example.com" />
-                    </Grid>
-                    <Grid size={12}>
-                        <TextField fullWidth label="Export Formats (JSON array)" size="small" name="export_formats" value={formData.export_formats} onChange={handleChange} placeholder='["csv", "pdf"]' />
-                    </Grid>
-                    <Grid size={12}>
-                        <FormControlLabel
-                            control={<Switch name="is_active" checked={formData.is_active} onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })} />}
-                            label="Active"
-                        />
-                    </Grid>
-                    <Grid size={12} sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-                        <Button onClick={() => setOpen(false)}>Cancel</Button>
-                        <Button type="submit" variant="contained">{editingId ? 'Update' : 'Create'}</Button>
-                    </Grid>
-                </Grid>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button type="submit" variant="contained">{editingId ? 'Update' : 'Create'}</Button>
+                </DialogActions>
             </form>
-        </Paper>
+        </Dialog>
     );
 }

@@ -16,13 +16,13 @@
 
         <!-- Scripts -->
         <script async src="https://www.googletagmanager.com/gtag/js?id=G-8R5WFKSK8N"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-8R5WFKSK8N');
-</script>
-        <?php echo app('Tighten\Ziggy\BladeRouteGenerator')->generate(); ?>
+        <script nonce="<?php echo e(Vite::cspNonce()); ?>">
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-8R5WFKSK8N');
+        </script>
+        <?php echo app('Tighten\Ziggy\BladeRouteGenerator')->generate(null, Vite::cspNonce()); ?>
         <?php echo app('Illuminate\Foundation\Vite')->reactRefresh(); ?>
         <?php echo app('Illuminate\Foundation\Vite')(['resources/js/app.jsx', "resources/js/Pages/{$page['component']}.jsx"]); ?>
         <?php if (!isset($__inertiaSsrDispatched)) { $__inertiaSsrDispatched = true; $__inertiaSsrResponse = app(\Inertia\Ssr\Gateway::class)->dispatch($page); }  if ($__inertiaSsrResponse) { echo $__inertiaSsrResponse->head; } ?>

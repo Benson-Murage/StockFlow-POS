@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Inertia\Inertia;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -48,8 +49,23 @@ return Application::configure(basePath: dirname(__DIR__))
             '/automation/backup/run',
             '/dashboard/summary',
             '/dashboard/sold-items-summary',
+            '/products/import',
+            '/products/export',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, $request) {
+            if ($e->getStatusCode() === 403) {
+                $permission = $e->getMessage();
+                $permission = str_replace('Unauthorized. Missing permission: ', '', $permission);
+
+                return Inertia::render('Auth/Forbidden', [
+                    'permission' => $permission,
+                    'availablePermissions' => \Spatie\Permission\Models\Permission::all(['name'])->map(fn ($p) => [
+                        'name' => $p->name,
+                        'label' => ucwords(str_replace(['-', '_'], ' ', $p->name)),
+                    ]),
+                ]);
+            }
+        });
     })->create();

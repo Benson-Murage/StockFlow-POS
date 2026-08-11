@@ -28,6 +28,12 @@ createInertiaApp({
     setup({ el, App, props }) {
         const root = createRoot(el);
 
+        // Hide splash screen
+        const splash = document.getElementById('splash');
+        if (splash) {
+            splash.style.display = 'none';
+        }
+
         // Initialize currency store from Inertia props
         let currencySettingsFromServer = props.initialPage?.props?.settings?.currency_settings || {};
 

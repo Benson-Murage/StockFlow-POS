@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
-import { Archive, Download, Loader2, RefreshCw, Trash2, UploadCloud } from "lucide-react";
+import { Archive, Download, Loader2, RefreshCw, Trash2, UploadCloud, Clock } from "lucide-react";
+import Swal from "sweetalert2";
 
 export default function BackupFilesTab() {
     const [files, setFiles] = useState([]);
@@ -8,10 +9,21 @@ export default function BackupFilesTab() {
     const [error, setError] = useState(null);
     const [deleting, setDeleting] = useState(null);
     const [runningBackup, setRunningBackup] = useState(false);
+    const [schedule, setSchedule] = useState({ enabled: false, frequency: 'daily', time: '02:00', day_of_week: 1 });
+    const [scheduleLoading, setScheduleLoading] = useState(false);
+    const [scheduledBackupRunning, setScheduledBackupRunning] = useState(false);
+    const [lastScheduledRun, setLastScheduledRun] = useState(null);
 
     useEffect(() => {
         fetchFiles();
+        fetchSchedule();
     }, []);
+
+    useEffect(() => {
+        if (!schedule.enabled) return;
+        const interval = setInterval(checkSchedule, 60000);
+        return () => clearInterval(interval);
+    }, [schedule.enabled]);
 
     const fetchFiles = async () => {
         setLoading(true);
@@ -21,8 +33,22 @@ export default function BackupFilesTab() {
             setFiles(response.data.files || []);
          } catch (err) {
              setError("Failed to load backup files. Please try again.");
-        } finally {
-            setLoading(false);
+         } finally {
+             setLoading(false);
+         }
+    };
+
+    const fetchSchedule = async () => {
+        try {
+            const response = await axios.get("/api/backups/check-schedule");
+            if (response.data.due) {
+                setScheduledBackupRunning(true);
+                await fetchFiles();
+                setLastScheduledRun(new Date().toLocaleString());
+                setTimeout(() => setScheduledBackupRunning(false), 3000);
+            }
+        } catch (err) {
+            // Schedule check failed silently
         }
     };
 
@@ -40,9 +66,9 @@ export default function BackupFilesTab() {
          } catch (err) {
              const message = err.response?.data?.message || "Failed to delete backup file.";
              setError(message);
-        } finally {
-            setDeleting(null);
-        }
+         } finally {
+             setDeleting(null);
+         }
     };
 
     const handleDownload = (file) => {
@@ -55,19 +81,49 @@ export default function BackupFilesTab() {
         setRunningBackup(true);
         setError(null);
         try {
-            const response = await axios.get("/backup-now", { responseType: "blob" });
-            const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
-            const anchor = document.createElement("a");
-            anchor.href = blobUrl;
-            anchor.download = `StockFlowPOS-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.zip`;
-            anchor.click();
-            window.URL.revokeObjectURL(blobUrl);
+            const response = await axios.get("/api/backups/now");
+            const data = response.data;
             await fetchFiles();
-         } catch (err) {
-             const message = err.response?.data?.message || err.message || "Failed to generate backup.";
-             setError(message);
+            Swal.fire({
+                icon: 'success',
+                title: 'Backup created successfully',
+                text: `${data.filename} generated at ${new Date(data.generated_at).toLocaleString()}`,
+                timer: 3000,
+                showConfirmButton: false,
+            });
+        } catch (err) {
+            const message = err.response?.data?.message || err.message || "Failed to generate backup.";
+            setError(message);
         } finally {
             setRunningBackup(false);
+        }
+    };
+
+    const handleScheduleChange = (e) => {
+        const { name, value, type, checked } = e.target;
+        setSchedule((prev) => ({
+            ...prev,
+            [name]: type === 'checkbox' ? checked : value,
+        }));
+    };
+
+    const handleSaveSchedule = async () => {
+        setScheduleLoading(true);
+        setError(null);
+        try {
+            await axios.post('/api/backups/schedule', schedule);
+            Swal.fire({
+                icon: 'success',
+                title: 'Schedule saved',
+                text: 'Your backup schedule has been updated.',
+                timer: 2000,
+                showConfirmButton: false,
+            });
+        } catch (err) {
+            const message = err.response?.data?.message || "Failed to save schedule.";
+            setError(message);
+        } finally {
+            setScheduleLoading(false);
         }
     };
 
@@ -89,6 +145,58 @@ export default function BackupFilesTab() {
                     <p className="text-xs text-teal-700 mt-1">
                         Review previously generated backups, download copies, or delete old archives to reclaim disk space.
                     </p>
+                </div>
+            </div>
+
+            <div className="bg-white border border-gray-200 rounded-lg p-4">
+                <div className="flex items-center gap-2 mb-3">
+                    <Clock className="w-5 h-5 text-gray-600" />
+                    <h3 className="text-sm font-semibold text-gray-900">Scheduled Backup</h3>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <input
+                            type="checkbox"
+                            name="enabled"
+                            checked={schedule.enabled}
+                            onChange={handleScheduleChange}
+                        />
+                        Enable Scheduled Backup
+                    </label>
+                    <select
+                        name="frequency"
+                        value={schedule.frequency}
+                        onChange={handleScheduleChange}
+                        className="border border-gray-300 rounded px-2 py-1.5 text-sm"
+                    >
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                    </select>
+                    <input
+                        type="time"
+                        name="time"
+                        value={schedule.time}
+                        onChange={handleScheduleChange}
+                        className="border border-gray-300 rounded px-2 py-1.5 text-sm"
+                    />
+                </div>
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={handleSaveSchedule}
+                        disabled={scheduleLoading}
+                        className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
+                    >
+                        {scheduleLoading ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}
+                        Save Schedule
+                    </button>
+                    {lastScheduledRun && (
+                        <span className="text-xs text-gray-500">Last auto-backup: {lastScheduledRun}</span>
+                    )}
+                    {scheduledBackupRunning && (
+                        <span className="text-xs text-blue-600 flex items-center gap-1">
+                            <Loader2 className="w-3 h-3 animate-spin" /> Running scheduled backup...
+                        </span>
+                    )}
                 </div>
             </div>
 

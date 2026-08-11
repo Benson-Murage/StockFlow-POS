@@ -29,6 +29,11 @@ class User extends Authenticatable implements MustVerifyEmail
         'user_role',
         'is_active',
         'store_id',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'two_factor_confirmed_at',
+        'supervisor_settings',
+        'session_revoked_at',
     ];
 
     /**
@@ -53,6 +58,7 @@ class User extends Authenticatable implements MustVerifyEmail
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'supervisor_settings' => 'array',
         ];
     }
 

@@ -106,6 +106,15 @@ class ProductController extends Controller
         return redirect()->route('products.index')->with('success', 'Product updated successfully!');
     }
 
+    public function destroy(int $id): JsonResponse
+    {
+        $this->productService->deleteProduct($id);
+
+        return response()->json([
+            'message' => 'Product deleted successfully.',
+        ]);
+    }
+
     public function searchProduct(Request $request)
     {
         $searchQuery = $request->input('search_query');

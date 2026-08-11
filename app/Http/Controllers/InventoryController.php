@@ -309,17 +309,8 @@ class InventoryController extends Controller
         ]);
     }
 
-    public function inventoryTransfer(Request $request)
+    public function inventoryTransfer(\App\Http\Requests\InventoryTransferRequest $request)
     {
-        $request->validate([
-            'inventory_item_id' => 'required|exists:inventory_items,id',
-            'source_store_id' => 'required|exists:stores,id|different:destination_store_id',
-            'destination_store_id' => 'required|exists:stores,id',
-            'quantity' => 'required|numeric|min:0.01',
-            'reason' => 'nullable|string|max:255',
-            'transaction_date' => 'required|date',
-        ]);
-
         $sourceStoreId = (int) $request->source_store_id;
         $destinationStoreId = (int) $request->destination_store_id;
         $quantity = (float) $request->quantity;
@@ -360,25 +351,38 @@ class InventoryController extends Controller
             $sourceStock->quantity -= $quantity;
             $sourceStock->save();
 
-            $inventoryTransaction = InventoryTransaction::create([
-                'store_id' => $destinationStoreId,
+            $reason = $request->reason ?: 'Inter-store stock transfer';
+
+            // Record each side separately so a store-level audit/report shows
+            // the exact stock movement for that store.
+            $sourceTransaction = InventoryTransaction::create([
+                'store_id' => $sourceStoreId,
                 'transaction_type' => 'transfer',
-                'reason' => $request->reason ?: 'Stock transfer from store '.$sourceStoreId,
+                'reason' => $reason.' (transfer out to store '.$destinationStoreId.')',
                 'total' => 0,
                 'transaction_date' => $request->transaction_date,
                 'created_by' => auth()->id(),
             ]);
 
             InventoryTransactionItem::create([
-                'inventory_transaction_id' => $inventoryTransaction->id,
+                'inventory_transaction_id' => $sourceTransaction->id,
                 'inventory_item_id' => $inventoryItemId,
                 'quantity' => -$quantity,
                 'cost' => 0,
                 'transaction_date' => $request->transaction_date,
             ]);
 
+            $destinationTransaction = InventoryTransaction::create([
+                'store_id' => $destinationStoreId,
+                'transaction_type' => 'transfer',
+                'reason' => $reason.' (transfer in from store '.$sourceStoreId.')',
+                'total' => 0,
+                'transaction_date' => $request->transaction_date,
+                'created_by' => auth()->id(),
+            ]);
+
             InventoryTransactionItem::create([
-                'inventory_transaction_id' => $inventoryTransaction->id,
+                'inventory_transaction_id' => $destinationTransaction->id,
                 'inventory_item_id' => $inventoryItemId,
                 'quantity' => $quantity,
                 'cost' => 0,

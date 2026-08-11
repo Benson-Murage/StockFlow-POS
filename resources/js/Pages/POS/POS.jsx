@@ -15,6 +15,7 @@ import { styled } from "@mui/material/styles";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import HomeIcon from "@mui/icons-material/Home";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import { Button } from "@mui/material";
 import axios from "axios";
 
@@ -248,11 +249,13 @@ function POS({ products, customers, return_sale, categories, edit_sale, sale_dat
                         <CartItemsTop customers={customers} />
                     </Box>
                     <Divider />
-                    <Box sx={{ flex: 1, overflow: 'auto', pr: 1 }}>
-                        {/* Cart Items - List of all items */}
-                        <CartItems />
-                        {/* Cart Summary - Total and discount area */}
-                        <CartSummary />
+                    <Box sx={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+                        <Box sx={{ flex: 1, overflow: 'auto', pr: 1, minHeight: 0 }}>
+                            <CartItems />
+                        </Box>
+                        <Box sx={{ flexShrink: 0 }}>
+                            <CartSummary />
+                        </Box>
                     </Box>
                 </Box>
 
@@ -295,6 +298,17 @@ function POS({ products, customers, return_sale, categories, edit_sale, sale_dat
                         {/* Product Search Box  */}
 
                         <SearchBox></SearchBox>
+
+                        <IconButton
+                            color="inherit"
+                            aria-label="refresh point of sale"
+                            title="Refresh point of sale"
+                            onClick={() => router.reload({ preserveScroll: true, preserveState: false })}
+                            sx={{ p: "10px" }}
+                            type="button"
+                        >
+                            <RefreshIcon />
+                        </IconButton>
 
                         <Link href="/dashboard">
                             <IconButton

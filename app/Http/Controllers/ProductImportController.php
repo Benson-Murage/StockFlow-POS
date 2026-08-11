@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Contact;
 use App\Models\Collection;
 use App\Models\Product;
 use App\Models\ProductBatch;
@@ -17,6 +18,7 @@ class ProductImportController extends Controller
 {
     /**
      * The canonical CSV column order for both template and export/import.
+     * Includes all product fields plus supplier information.
      */
     private const COLUMNS = [
         'name',
@@ -29,6 +31,13 @@ class ProductImportController extends Controller
         'alert_quantity',
         'unit',
         'is_stock_managed',
+        'supplier_name',
+        'supplier_email',
+        'supplier_phone',
+        'supplier_tax_id',
+        'supplier_contact',
+        'supplier_reference',
+        'supplier_notes',
     ];
 
     /**
@@ -44,6 +53,7 @@ class ProductImportController extends Controller
             fputcsv($out, [
                 'Coca Cola 500ml', '5449000000996', 'CC-500', 'Drinks',
                 '25', '40', '100', '10', 'pcs', '1',
+                'Acme Corp', 'acme@example.com', '+1234567890', 'Tax123', 'Jane Doe', '', '',
             ]);
             fclose($out);
         }, $filename, [
@@ -74,10 +84,17 @@ class ProductImportController extends Controller
                     'products.is_stock_managed',
                     'products.alert_quantity',
                     'products.category_id',
+                    'products.supplier_reference',
+                    'products.supplier_notes',
                     'product_batches.cost',
                     'product_batches.price',
                     DB::raw('COALESCE(product_stocks.quantity, 0) AS quantity'),
                     'collections.name AS category_name',
+                    'contacts.name AS supplier_name',
+                    'contacts.email AS supplier_email',
+                    'contacts.phone AS supplier_phone',
+                    DB::raw('NULL AS supplier_tax_id'),
+                    DB::raw('NULL AS supplier_contact'),
                 )
                 ->leftJoin('products', 'products.id', '=', 'product_batches.product_id')
                 ->leftJoin('product_stocks', function ($join) use ($storeId) {
@@ -87,6 +104,7 @@ class ProductImportController extends Controller
                     }
                 })
                 ->leftJoin('collections', 'products.category_id', '=', 'collections.id')
+                ->leftJoin('contacts', 'products.supplier_id', '=', 'contacts.id')
                 ->orderBy('products.name');
 
             $query->chunk(500, function ($rows) use ($out) {
@@ -102,6 +120,13 @@ class ProductImportController extends Controller
                         $row->alert_quantity,
                         $row->unit,
                         (int) $row->is_stock_managed,
+                        $row->supplier_name ?? '',
+                        $row->supplier_email ?? '',
+                        $row->supplier_phone ?? '',
+                        $row->supplier_tax_id ?? '',
+                        $row->supplier_contact ?? '',
+                        $row->supplier_reference ?? '',
+                        $row->supplier_notes ?? '',
                     ]);
                 }
             });
@@ -239,12 +264,16 @@ class ProductImportController extends Controller
 
                     if ($product) {
                         // UPDATE existing product.
+                        $supplierId = $this->findOrCreateSupplier($row);
                         $product->update([
                             'name' => $name,
                             'unit' => $unit ?? $product->unit,
                             'alert_quantity' => $alertQty,
                             'is_stock_managed' => $isStockManaged,
                             'category_id' => $categoryId ?? $product->category_id,
+                            'supplier_id' => $supplierId ?? $product->supplier_id,
+                            'supplier_reference' => trim((string) ($row['supplier_reference'] ?? '')) ?: $product->supplier_reference,
+                            'supplier_notes' => trim((string) ($row['supplier_notes'] ?? '')) ?: $product->supplier_notes,
                         ]);
 
                         $batch = ProductBatch::where('product_id', $product->id)
@@ -281,41 +310,45 @@ class ProductImportController extends Controller
 
                         $updated++;
                     } else {
-                        // CREATE new product + batch + stock.
-                        $product = Product::create([
-                            'name' => $name,
-                            'barcode' => $barcode !== '' ? $barcode : null,
-                            'sku' => trim((string) ($row['sku'] ?? '')) ?: null,
-                            'unit' => $unit,
-                            'quantity' => $quantity,
-                            'alert_quantity' => $alertQty,
-                            'is_stock_managed' => $isStockManaged,
-                            'is_active' => 1,
-                            'category_id' => $categoryId,
-                            'product_type' => 'normal',
-                            'meta_data' => [],
-                        ]);
+                    // CREATE new product + batch + stock.
+                    $supplierId = $this->findOrCreateSupplier($row);
+                    $product = Product::create([
+                        'name' => $name,
+                        'barcode' => $barcode !== '' ? $barcode : null,
+                        'sku' => trim((string) ($row['sku'] ?? '')) ?: null,
+                        'unit' => $unit,
+                        'quantity' => $quantity,
+                        'alert_quantity' => $alertQty,
+                        'is_stock_managed' => $isStockManaged,
+                        'is_active' => 1,
+                        'category_id' => $categoryId,
+                        'product_type' => 'normal',
+                        'meta_data' => [],
+                        'supplier_id' => $supplierId,
+                        'supplier_reference' => trim((string) ($row['supplier_reference'] ?? '')) ?: null,
+                        'supplier_notes' => trim((string) ($row['supplier_notes'] ?? '')) ?: null,
+                    ]);
 
-                        $batch = ProductBatch::create([
-                            'product_id' => $product->id,
-                            'batch_number' => 'DEFAULT',
-                            'cost' => $cost === '' ? 0 : $cost,
-                            'price' => $price,
-                            'is_active' => 1,
-                        ]);
+                    $batch = ProductBatch::create([
+                        'product_id' => $product->id,
+                        'batch_number' => 'DEFAULT',
+                        'cost' => $cost === '' ? 0 : $cost,
+                        'price' => $price,
+                        'is_active' => 1,
+                    ]);
 
-                        ProductStock::create([
-                            'store_id' => $storeId,
-                            'batch_id' => $batch->id,
-                            'product_id' => $product->id,
-                            'quantity' => $quantity,
-                        ]);
+                    ProductStock::create([
+                        'store_id' => $storeId,
+                        'batch_id' => $batch->id,
+                        'product_id' => $product->id,
+                        'quantity' => $quantity,
+                    ]);
 
-                        if ($categoryId) {
-                            $product->collections()->syncWithoutDetaching([$categoryId]);
-                        }
+                    if ($categoryId) {
+                        $product->collections()->syncWithoutDetaching([$categoryId]);
+                    }
 
-                        $created++;
+                    $created++;
                     }
                 });
             } catch (\Throwable $e) {
@@ -333,6 +366,33 @@ class ProductImportController extends Controller
             'errors' => array_slice($errors, 0, 50), // cap the payload
             'message' => "Import complete: {$created} created, {$updated} updated, ".count($errors).' failed.',
         ]);
+    }
+
+    /**
+     * Find or create a vendor contact based on CSV row data.
+     */
+    private function findOrCreateSupplier(array $row): ?int
+    {
+        $supplierName = trim((string) ($row['supplier_name'] ?? ''));
+        if ($supplierName === '') {
+            return null;
+        }
+
+        $vendor = Contact::where('name', $supplierName)->where('type', 'vendor')->first();
+        if ($vendor) {
+            return $vendor->id;
+        }
+
+        $vendor = Contact::create([
+            'name' => $supplierName,
+            'email' => trim((string) ($row['supplier_email'] ?? '')) ?: null,
+            'phone' => trim((string) ($row['supplier_phone'] ?? '')) ?: null,
+            'address' => trim((string) ($row['supplier_address'] ?? '')) ?: null,
+            'type' => 'vendor',
+            'balance' => is_numeric($row['supplier_balance'] ?? null) ? (float) $row['supplier_balance'] : 0,
+        ]);
+
+        return $vendor->id;
     }
 
     /**

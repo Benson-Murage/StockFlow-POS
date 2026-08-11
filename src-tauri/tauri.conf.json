@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "StockFlowPOS",
+  "version": "1.0.1",
+  "identifier": "com.stockflow.pos",
+  "build": {
+    "frontendDist": "../desktop/launcher"
+  },
+  "app": {
+    "windows": [{ "label": "main", "title": "StockFlowPOS", "width": 1280, "height": 800, "minWidth": 1024, "minHeight": 650, "resizable": true }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "resources": { "../desktop/payload": "payload" },
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+  }
+}

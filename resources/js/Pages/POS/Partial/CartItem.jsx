@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, { useContext, useEffect, useState, useRef } from 'react';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import Divider from '@mui/material/Divider';
@@ -25,6 +25,7 @@ export default function CartItems() {
 
   const { cartState, removeFromCart, emptyCart, emptyCartItemsOnly, addToCart } = useCart();
   const { setCartItemModalOpen, setSelectedCartItem, cartItemModalOpen } = useContext(SharedContext);
+  const listRef = useRef(null);
 
   // Handle cart item menu
   const [anchorEl, setAnchorEl] = useState(null);
@@ -53,6 +54,14 @@ export default function CartItems() {
     handleClose()
   };
 
+  // Auto-scroll to the bottom when cart items change
+  useEffect(() => {
+    if (listRef.current) {
+      const listElement = listRef.current;
+      listElement.scrollTop = listElement.scrollHeight;
+    }
+  }, [cartState.length]);
+
   useEffect(() => {
     if (edit_sale && sale_data?.cart_snapshot) {
       emptyCartItemsOnly()
@@ -64,7 +73,7 @@ export default function CartItems() {
   }, [edit_sale, sale_data?.cart_snapshot])
 
   return (
-    <List sx={{ width: '100%', bgcolor: 'background.paper' }}>
+    <List ref={listRef} sx={{ width: '100%', bgcolor: 'background.paper' }}>
       {cartState.map((item, index) => (
         <React.Fragment key={index}>
           <ListItem alignItems="center" sx={{ padding: { sm: 0.5, xs: 0 }, paddingY: 0.5 }}>

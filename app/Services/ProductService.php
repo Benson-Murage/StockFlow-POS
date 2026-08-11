@@ -11,11 +11,25 @@ use App\Models\ProductStock;
 use App\Models\Setting;
 use App\Models\Store;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProductService
 {
+    public function deleteProduct(int $productId): void
+    {
+        DB::transaction(function () use ($productId): void {
+            $product = Product::findOrFail($productId);
+
+            // Hide every currently sellable representation of the product,
+            // while retaining rows referenced by completed sales and reports.
+            ProductStock::where('product_id', $product->id)->delete();
+            ProductBatch::where('product_id', $product->id)->delete();
+            $product->delete();
+        });
+    }
+
     public function getProducts(array $filters)
     {
         $query = ProductBatch::query();

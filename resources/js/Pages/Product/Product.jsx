@@ -22,6 +22,7 @@ import FindReplaceIcon from "@mui/icons-material/FindReplace";
 import HistoryIcon from '@mui/icons-material/History';
 import StarIcon from "@mui/icons-material/Star";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { Barcode } from 'lucide-react';
 import BatchModal from "./Partials/BatchModal";
 import QuantityModal from "./Partials/QuantityModal";
@@ -39,7 +40,7 @@ import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import ProductsList from "./Partials/ProductsList";
 
-const productColumns = (handleProductEdit, onToggleFeatured, loadingBatchId) => [
+const productColumns = (handleProductEdit, onToggleFeatured, onDeleteProduct, loadingBatchId, deletingProductId) => [
     {
         field: "image_url",
         headerName: "Image",
@@ -194,6 +195,15 @@ const productColumns = (handleProductEdit, onToggleFeatured, loadingBatchId) => 
                     <Link href={`/quantity/${params.row.stock_id}/log`}>
                         <HistoryIcon color="primary" />
                     </Link>
+                    <IconButton
+                        size="small"
+                        color="error"
+                        aria-label={`delete ${params.row.name}`}
+                        disabled={deletingProductId === params.row.id}
+                        onClick={() => onDeleteProduct(params.row)}
+                    >
+                        {deletingProductId === params.row.id ? <CircularProgress size={20} /> : <DeleteOutlineIcon />}
+                    </IconButton>
                 </Box>
             );
         },
@@ -235,6 +245,7 @@ export default function Product({ products, stores, contacts }) {
     const [dataContacts, setContacts] = useState(contacts);
     const [totalValuation, setTotalValuation] = useState(0);
     const [loadingBatchId, setLoadingBatchId] = useState(null);
+    const [deletingProductId, setDeletingProductId] = useState(null);
 
     const [filterOpen, setFilterOpen] = useState(false);
     const [quickCreateOpen, setQuickCreateOpen] = useState(false);
@@ -300,6 +311,30 @@ export default function Product({ products, stores, contacts }) {
             });
         } finally {
             setLoadingBatchId(null);
+        }
+    };
+
+    const onDeleteProduct = async (product) => {
+        const confirmation = await Swal.fire({
+            icon: 'warning',
+            title: 'Delete product?',
+            text: `${product.name} will be removed from active stock and POS. Completed sales history is retained.`,
+            showCancelButton: true,
+            confirmButtonText: 'Delete product',
+            confirmButtonColor: '#d33',
+        });
+
+        if (!confirmation.isConfirmed) return;
+
+        setDeletingProductId(product.id);
+        try {
+            await axios.delete(`/products/${product.id}`);
+            await refreshProducts(window.location.pathname);
+            Swal.fire({ icon: 'success', title: 'Product deleted', timer: 1500, showConfirmButton: false });
+        } catch (error) {
+            Swal.fire({ icon: 'error', title: error.response?.data?.message || 'Unable to delete product' });
+        } finally {
+            setDeletingProductId(null);
         }
     };
 
@@ -571,7 +606,7 @@ export default function Product({ products, stores, contacts }) {
                     >
                         <DataGrid
                             rows={dataProducts.data}
-                            columns={productColumns(handleProductEdit, onToggleFeatured, loadingBatchId)}
+                            columns={productColumns(handleProductEdit, onToggleFeatured, onDeleteProduct, loadingBatchId, deletingProductId)}
                             getRowId={(row) =>
                                 row.id + row.batch_number + row.store_id
                             }

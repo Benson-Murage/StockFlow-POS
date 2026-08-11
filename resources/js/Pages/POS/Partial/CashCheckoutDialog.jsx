@@ -136,25 +136,12 @@ export default function CashCheckoutDialog({ disabled }) {
                     text: resp.data.message,
                     icon: "success",
                     showConfirmButton: false,
-                    timer: 2000,
+                    timer: 1500,
                     timerProgressBar: true,
                 });
-                emptyCartItemsOnly() //Clear the cart from the Context API
+                emptyCartItemsOnly()
                 setAmountReceived('0')
-                // Don't reset context discount or note - let them persist for next transaction
-                if (openPrintDialog && resp.data.receipt) {
-                    setReceiptData(resp.data.receipt);
-                    setShowPrintModal(true);
-                } else {
-                    router.visit('/receipt/' + resp.data.sale_id)
-                }
-                        axios.get('/sale-notification/' + resp.data.sale_id)
-                            .then((resp) => {
-                                // Notification sent successfully
-                            })
-                            .catch((error) => {
-                                // Notification failed
-                            });
+                router.visit('/receipt/' + resp.data.sale_id)
                 setOpen(false)
             })
                 .catch((error) => {

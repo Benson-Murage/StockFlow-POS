@@ -118,23 +118,21 @@ class InventoryTransferTest extends TestCase
             'quantity' => 25,
         ]);
 
-        $this->assertDatabaseHas('inventory_transactions', [
-            'store_id' => $this->storeB->id,
-            'transaction_type' => 'transfer',
-            'reason' => 'Test transfer',
-        ]);
-
-        $transaction = InventoryTransaction::where('transaction_type', 'transfer')->first();
-        $this->assertNotNull($transaction);
+        $sourceTransaction = InventoryTransaction::where('store_id', $this->storeA->id)
+            ->where('transaction_type', 'transfer')
+            ->firstOrFail();
+        $destinationTransaction = InventoryTransaction::where('store_id', $this->storeB->id)
+            ->where('transaction_type', 'transfer')
+            ->firstOrFail();
 
         $this->assertDatabaseHas('inventory_transaction_items', [
-            'inventory_transaction_id' => $transaction->id,
+            'inventory_transaction_id' => $sourceTransaction->id,
             'inventory_item_id' => $this->inventoryItem->id,
             'quantity' => -25,
         ]);
 
         $this->assertDatabaseHas('inventory_transaction_items', [
-            'inventory_transaction_id' => $transaction->id,
+            'inventory_transaction_id' => $destinationTransaction->id,
             'inventory_item_id' => $this->inventoryItem->id,
             'quantity' => 25,
         ]);

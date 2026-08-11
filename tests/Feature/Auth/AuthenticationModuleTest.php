@@ -727,11 +727,21 @@ class AuthenticationModuleTest extends TestCase
 
     public function test_security_headers_are_set(): void
     {
-        $this->actingAs($this->admin)
+        $response = $this->actingAs($this->admin)
             ->get('/dashboard')
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Strict-Transport-Security');
+
+        $csp = $response->headers->get('Content-Security-Policy');
+
+        $this->assertMatchesRegularExpression("/script-src[^;]*'nonce-([^']+)'/", $csp);
+        preg_match("/script-src[^;]*'nonce-([^']+)'/", $csp, $matches);
+        $this->assertStringContainsString('nonce="' . $matches[1] . '"', $response->getContent());
+        $this->assertMatchesRegularExpression(
+            '/<script nonce="' . preg_quote($matches[1], '/') . '">\s*window\.dataLayer/s',
+            $response->getContent()
+        );
     }
 
     public function test_cors_preflight_returns_204(): void

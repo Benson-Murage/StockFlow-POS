@@ -254,9 +254,9 @@ class InstallerService
             // Clear config cache first so new .env values are loaded
             Artisan::call('config:clear', ['--no-interaction' => true]);
 
-            // Run migrations BEFORE transaction - migration can drop/create tables
-            // Using --no-interaction to prevent hanging on user input
-            Artisan::call('migrate:fresh', [
+            // Migrate without destroying an existing database selected during setup.
+            // Using --no-interaction prevents the desktop installer from hanging.
+            Artisan::call('migrate', [
                 '--force' => true,
                 '--no-interaction' => true,
             ]);
@@ -279,10 +279,10 @@ class InstallerService
             // Seed default settings
             $this->seedDefaultSettings($data['store']['name'], $data['currency']);
 
-            // Mark installation as complete
-            File::put(storage_path('installed'), date('Y-m-d H:i:s'));
-
             DB::commit();
+
+            // Mark completion only after all database changes have committed.
+            File::put(storage_path('installed'), date('Y-m-d H:i:s'));
 
             // Clear caches and create storage link
             $this->finalizeInstallation();
@@ -296,7 +296,9 @@ class InstallerService
                 'admin_email' => $admin->email,
             ];
         } catch (Exception $e) {
-            DB::rollBack();
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
             throw new Exception('Installation failed: '.$e->getMessage());
         }
     }
