@@ -14,7 +14,7 @@
         "laravel-notification-channels/telegram": "^5.0",
         "laravel/framework": "^11.9",
         "laravel/sanctum": "^4.0",
-        "laravel/tinker": "^2.9",
+        "laravel/tinker": "^3.0",
         "opcodesio/log-viewer": "^3.12",
         "rappasoft/laravel-authentication-log": "^4.0",
         "spatie/laravel-activitylog": "^4.9",
