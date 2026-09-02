@@ -10,7 +10,7 @@
     "require": {
         "php": "^8.2",
         "doctrine/dbal": "*",
-        "inertiajs/inertia-laravel": "2.0",
+        "inertiajs/inertia-laravel": "3.3.1",
         "laravel-notification-channels/telegram": "^5.0",
         "laravel/framework": "^11.9",
         "laravel/sanctum": "^4.0",
